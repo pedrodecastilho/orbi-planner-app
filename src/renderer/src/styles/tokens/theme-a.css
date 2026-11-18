@@ -1,0 +1,52 @@
+/* Orbi: tokens do design system (gerado de tokens.json). Não edite valores aqui; mude no design system. */
+/* Tema A: Papel e âmbar. Os temas D e E entram na v1.1. */
+:root, [data-theme="a-light"] {
+  --color-bg: #F7F5F0;
+  --color-surface: #ECE8E0;
+  --color-surface-raised: #FFFDF9;
+  --color-line: #E0DBD1;
+  --color-text: #1F1E1C;
+  --color-text-muted: #66625A;
+  --color-text-disabled: #A9A49A;
+  --color-accent: #C8741F;
+  --color-accent-hover: #D6853A;
+  --color-accent-pressed: #CE7A26;
+  --color-accent-text: #9C5714;
+  --color-on-accent: #1F1E1C;
+  --color-accent-soft: #F7EADB;
+  --color-pause: #457A53;
+  --color-pause-text: #3D6E4A;
+  --color-pause-soft: #DDE8DF;
+  --color-hydrate: #2F6E9E;
+  --color-hydrate-text: #2A6290;
+  --color-hydrate-soft: #E1ECF5;
+  --color-alert: #B3261E;
+  --color-alert-soft: #F5DEDB;
+  --color-focus-ring: #1F1E1C;
+  --shadow-float: 0 8px 24px rgba(31,30,28,0.14), 0 1px 3px rgba(31,30,28,0.08);
+}
+[data-theme="a-dark"] {
+  --color-bg: #161513;
+  --color-surface: #23211E;
+  --color-surface-raised: #2A2825;
+  --color-line: #2F2D29;
+  --color-text: #ECE9E2;
+  --color-text-muted: #9A958B;
+  --color-text-disabled: #5E5A53;
+  --color-accent: #E89B4C;
+  --color-accent-hover: #F0AB63;
+  --color-accent-pressed: #E0913F;
+  --color-accent-text: #E89B4C;
+  --color-on-accent: #161513;
+  --color-accent-soft: #3A2A1A;
+  --color-pause: #8DBF99;
+  --color-pause-text: #8DBF99;
+  --color-pause-soft: #1F2C22;
+  --color-hydrate: #7DB3DC;
+  --color-hydrate-text: #7DB3DC;
+  --color-hydrate-soft: #1B2A36;
+  --color-alert: #F2726A;
+  --color-alert-soft: #3A1E1C;
+  --color-focus-ring: #ECE9E2;
+  --shadow-float: 0 8px 24px rgba(0,0,0,0.5);
+}

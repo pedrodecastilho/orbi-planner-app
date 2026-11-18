@@ -1,0 +1,17 @@
+/* Base da página. Só variáveis dos tokens; nenhum valor solto de cor, espaço ou raio. */
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none; /* é um app, não uma página: o texto não é selecionável por acidente */
+}
