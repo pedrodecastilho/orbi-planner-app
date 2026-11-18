@@ -6,6 +6,7 @@ import { app, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { is, optimizer } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { registrarPedidos } from './ipc'
 
 // Tamanho padrão da janela, igual ao design system (size-window-width x size-window-height).
 const LARGURA = 360
@@ -54,6 +55,7 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(janela)
   })
 
+  registrarPedidos()
   criarJanela()
 })
 

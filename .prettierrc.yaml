@@ -8,3 +8,4 @@ overrides:
   - files: '*.svelte'
     options:
       parser: svelte
+endOfLine: auto
