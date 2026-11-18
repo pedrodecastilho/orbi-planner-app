@@ -34,8 +34,25 @@ if (!app.requestSingleInstanceLock()) {
 
 // Em desenvolvimento o "app" é o electron.exe; registramos o protocolo apontando para esta pasta.
 app.setAsDefaultProtocolClient(PROTOCOLO, process.execPath, [path.resolve(__dirname)]);
-// Sem isso, o Windows não mostra notificações de um app que não está instalado.
-app.setAppUserModelId(process.execPath);
+// O Windows identifica cada app por um "AppUserModelID". Botões em notificações
+// só funcionam quando existe um atalho no Menu Iniciar com esse mesmo identificador.
+const AUMID = 'com.orbi.prototipo';
+app.setAppUserModelId(AUMID);
+
+// Cria (ou atualiza) o atalho "Orbi protótipo" no Menu Iniciar do usuário.
+// É só um arquivo .lnk; apague-o para desfazer.
+function garantirAtalho() {
+  const atalho = path.join(app.getPath('appData'),
+    'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Orbi prototipo.lnk');
+  const ok = shell.writeShortcutLink(atalho, fs.existsSync(atalho) ? 'update' : 'create', {
+    target: process.execPath,
+    args: `"${path.resolve(__dirname)}"`,
+    cwd: path.resolve(__dirname),
+    appUserModelId: AUMID,
+    description: 'Protótipo técnico do Orbi',
+  });
+  registrar(ok ? `Atalho no Menu Iniciar: ok (${atalho})` : 'Atalho no Menu Iniciar: FALHOU');
+}
 
 app.whenReady().then(() => {
   janela = new BrowserWindow({
@@ -49,6 +66,7 @@ app.whenReady().then(() => {
   });
   janela.removeMenu();
   janela.loadFile('index.html');
+  janela.webContents.once('did-finish-load', garantirAtalho);
 });
 
 app.on('window-all-closed', () => app.quit());
