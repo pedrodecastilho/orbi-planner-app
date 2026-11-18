@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self'">
+  <title>Orbi: protótipo técnico</title>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; margin: 0; padding: 16px; background: #f7f6f3; color: #1f1f1f; font-size: 14px; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 16px; color: #666; }
+    section { background: #fff; border: 1px solid #e3e1dc; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+    h2 { font-size: 14px; margin: 0 0 8px; }
+    button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #c9c6bf; background: #fff; cursor: pointer; }
+    button:hover { background: #f0eee9; }
+    select { font: inherit; max-width: 100%; margin-bottom: 8px; }
+    pre { white-space: pre-wrap; word-break: break-all; background: #f3f2ee; padding: 8px; border-radius: 6px; margin: 8px 0 0; font-size: 12px; max-height: 160px; overflow: auto; }
+    #registro { max-height: 140px; }
+  </style>
+</head>
+<body>
+  <h1>Orbi: protótipo técnico</h1>
+  <p class="sub">Descartável. Só lê e mostra; não grava nada no cofre.</p>
+
+  <section>
+    <h2>1. Detectar o cofre do Obsidian</h2>
+    <button id="b1">Procurar cofres</button>
+    <pre id="r1">—</pre>
+  </section>
+
+  <section>
+    <h2>2. Abrir uma nota no Obsidian</h2>
+    <select id="cofre"><option value="">Rode o teste 1 primeiro</option></select><br>
+    <button id="b2">Abrir a primeira nota do cofre</button>
+    <pre id="r2">—</pre>
+  </section>
+
+  <section>
+    <h2>3. Notificação silenciosa + som do Orbi</h2>
+    <button id="b3">Mostrar notificação</button>
+    <pre id="r3">Esperado: notificação sem o "plim" do Windows, e só o som do Orbi.</pre>
+  </section>
+
+  <section>
+    <h2>4. Botões Feito / Adiar na notificação</h2>
+    <button id="b4">Mostrar notificação com botões</button>
+    <pre id="r4">Clique em "Feito", depois repita e clique em "Adiar 10 min". Veja o registro abaixo.</pre>
+  </section>
+
+  <section>
+    <h2>5. Detectar o "Não incomodar"</h2>
+    <button id="b5">Ler estado agora</button>
+    <pre id="r5">Leia uma vez com o "Não incomodar" desligado e outra com ele ligado.</pre>
+  </section>
+
+  <section>
+    <h2>Registro</h2>
+    <pre id="registro"></pre>
+  </section>
+
+  <audio id="som" src="sons/orbi-lembrete.wav" preload="auto"></audio>
+  <script src="renderer.js"></script>
+</body>
+</html>
