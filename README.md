@@ -1,2 +1,34 @@
-# orbi-planner-app
+# Orbi
+
 Aplicativo de gestão de projetos, tarefas, pomodoro timer e lembretes.
+Mostra só a tarefa de agora, cronometra o foco e lembra das pausas. Windows 11.
+
+Feito com Electron + TypeScript, interface em Svelte (electron-vite).
+
+## Como rodar em desenvolvimento
+
+Precisa do Node.js instalado. No terminal, na pasta do projeto:
+
+```
+npm install
+npm run dev
+```
+
+A janela abre e recarrega sozinha quando você salva um arquivo.
+
+## Comandos úteis
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run dev` | abre o app em modo de desenvolvimento |
+| `npm run typecheck` | confere os tipos do TypeScript e do Svelte |
+| `npm run lint` | procura erros de estilo e de código |
+| `npm run build` | gera o app compilado na pasta `out` |
+
+## Onde fica cada coisa
+
+- `src/main/`: processo principal (arquivos, bandeja, timer, notificações)
+- `src/preload/`: a ponte, lista curta do que a tela pode pedir ao principal
+- `src/renderer/`: as telas (Svelte) e o design system (`styles/`)
+- `src/shared/`: tipos usados pelos dois lados
+- `tests/`: testes automáticos
