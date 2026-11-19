@@ -73,3 +73,12 @@ export interface FilaDeFoco {
   /** Notas que o Orbi não conseguiu ler (frontmatter quebrado, por exemplo). */
   ignoradas: number
 }
+
+/** O que a tela manda ao capturar uma tarefa. O prazo vai como palavra; quem calcula a data é o lado principal. */
+export interface PedidoDeCaptura {
+  titulo: string
+  prioridade: 'alta' | null
+  prazo: 'hoje' | 'amanha' | null
+}
+
+export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }

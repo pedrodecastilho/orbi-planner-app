@@ -1,11 +1,12 @@
 <!--
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
-  Nesta etapa a tela só MOSTRA; concluir, pular e capturar chegam nas próximas.
+  Já captura (Ctrl+N); concluir, pular e editar chegam nas próximas etapas.
   A linha de backup no rodapé é provisória: na fatia 7 ela passa para a tela de Configurações.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { FilaDeFoco, InfoDoBackup, ResultadoDoBackup } from '../../../shared/tipos'
+  import type { FilaDeFoco, InfoDoBackup, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
+  import Captura from './Captura.svelte'
   import { descreverBackup } from '../backup'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
 
@@ -14,6 +15,30 @@
   // Relê as tarefas do cofre. O Obsidian pode ter mudado os arquivos desde a última vez.
   async function atualizarFila(): Promise<void> {
     fila = await window.api.lerFila()
+  }
+
+  // Captura rápida: o popup e o aviso de "capturada" que some sozinho (aviso informativo: 10 s).
+  let capturando = $state(false)
+  let aviso = $state<string | null>(null)
+  let temporizador: ReturnType<typeof setTimeout> | undefined
+
+  function abrirCaptura(): void {
+    capturando = true
+  }
+
+  function aoCapturar(tarefa: Tarefa): void {
+    capturando = false
+    aviso = `Capturada: ${tarefa.titulo}.`
+    clearTimeout(temporizador)
+    temporizador = setTimeout(() => (aviso = null), 10_000)
+    void atualizarFila()
+  }
+
+  function aoTeclar(evento: KeyboardEvent): void {
+    if (evento.ctrlKey && evento.key.toLowerCase() === 'n' && !capturando) {
+      evento.preventDefault()
+      abrirCaptura()
+    }
   }
 
   let ultimo = $state<InfoDoBackup | null>(null)
@@ -32,7 +57,10 @@
     void atualizarFila()
     void window.api.backupDoDia().then(aplicar)
     window.addEventListener('focus', atualizarFila)
-    return () => window.removeEventListener('focus', atualizarFila)
+    return () => {
+      window.removeEventListener('focus', atualizarFila)
+      clearTimeout(temporizador)
+    }
   })
 
   async function fazerAgora(): Promise<void> {
@@ -47,7 +75,13 @@
   )
 </script>
 
-<main class="tela">
+<svelte:window onkeydown={aoTeclar} />
+
+<!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
+<main class="tela" inert={capturando}>
+  {#if aviso}
+    <p class="o-banner aviso-captura" role="status">{aviso}</p>
+  {/if}
   <div class="o-panel miolo">
     {#if fila?.atual}
       <div class="agora">
@@ -73,6 +107,7 @@
     {:else}
       <p class="o-title">Nada em foco ainda.</p>
       <p class="o-body">Capture uma tarefa para começar.</p>
+      <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
     {/if}
     {#if fila && fila.ignoradas > 0}
       <p class="o-body leitura">
@@ -85,9 +120,16 @@
 
   <footer class="rodape">
     <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
-    <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
+    <div class="links">
+      <button class="link" onclick={abrirCaptura}>Capturar tarefa (Ctrl+N)</button>
+      <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
+    </div>
   </footer>
 </main>
+
+{#if capturando}
+  <Captura aoSalvar={aoCapturar} aoFechar={() => (capturando = false)} />
+{/if}
 
 <style>
   .tela {
@@ -108,6 +150,14 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-6);
+  }
+  .aviso-captura {
+    margin: var(--space-4) var(--space-4) 0;
+    width: auto;
+  }
+  .links {
+    display: flex;
+    gap: var(--space-4);
   }
   .leitura {
     font-size: 12px;
