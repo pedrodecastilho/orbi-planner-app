@@ -17,6 +17,13 @@
     tela = estado.cofre ? 'foco' : 'primeiro-uso'
   })
 
+  // Chamado pela tela "Não encontrei o cofre": volta à pergunta da pasta.
+  async function escolherOutraPasta(): Promise<void> {
+    const atual = await window.api.estadoInicial()
+    estado = { cofre: null, sugestao: atual.sugestao }
+    tela = 'primeiro-uso'
+  }
+
   function aoPreparar(resultado: ResultadoDaPreparacao): void {
     preparacao = resultado
     tela = 'tudo-pronto'
@@ -28,5 +35,5 @@
 {:else if tela === 'tudo-pronto' && preparacao}
   <TudoPronto {preparacao} aoComecar={() => (tela = 'foco')} />
 {:else if tela === 'foco'}
-  <Foco />
+  <Foco aoEscolherOutraPasta={escolherOutraPasta} />
 {/if}

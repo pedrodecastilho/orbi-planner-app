@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Prioridade, Tarefa } from '../../shared/tipos'
+import { dataCompacta } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
 import { PASTA_DE_TAREFAS, lerTarefas, lerTarefaDoTexto } from './tarefas'
 
@@ -44,20 +45,6 @@ export function nomeDeArquivoSeguro(titulo: string): string | null {
   if (nome === '') return null
   if (NOMES_RESERVADOS.test(nome)) nome = `${nome} (tarefa)`
   return nome
-}
-
-function doisDigitos(n: number): string {
-  return String(n).padStart(2, '0')
-}
-
-/** AAAAMMDD, na data local. */
-export function dataCompacta(quando: Date): string {
-  return `${quando.getFullYear()}${doisDigitos(quando.getMonth() + 1)}${doisDigitos(quando.getDate())}`
-}
-
-/** AAAA-MM-DD, na data local. */
-export function dataComTracos(quando: Date): string {
-  return `${quando.getFullYear()}-${doisDigitos(quando.getMonth() + 1)}-${doisDigitos(quando.getDate())}`
 }
 
 /** Próximo id do dia: t-20261119-001, depois -002... considerando os ids que já existem. */

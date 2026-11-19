@@ -14,7 +14,8 @@ import type {
   ResultadoDaPreparacao,
   ResultadoDeStatus,
   ResultadoDoBackup,
-  StatusTarefa
+  StatusTarefa,
+  Tarefa
 } from '../shared/tipos'
 
 const api = {
@@ -22,7 +23,10 @@ const api = {
   escolherPasta: (): Promise<string | null> => ipcRenderer.invoke('escolher-pasta'),
   prepararCofre: (caminho: string): Promise<ResultadoDaPreparacao> =>
     ipcRenderer.invoke('preparar-cofre', caminho),
-  lerFila: (puladas: string[]): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila', puladas),
+  lerFila: (puladas: string[], acompanhando: Tarefa | null): Promise<FilaDeFoco> =>
+    ipcRenderer.invoke('ler-fila', puladas, acompanhando),
+  restaurarTarefa: (tarefa: Tarefa): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('restaurar-tarefa', tarefa),
   editarTarefa: (pedido: PedidoDeEdicao): Promise<ResultadoDaEdicao> =>
     ipcRenderer.invoke('editar-tarefa', pedido),
   adiarTarefa: (arquivo: string, ate: 'amanha' | string | null): Promise<ResultadoDoAdiamento> =>

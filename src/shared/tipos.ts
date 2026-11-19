@@ -66,6 +66,12 @@ export interface Tarefa {
 
 /** O que a tela de foco mostra: a tarefa de agora, a seguinte e quantas há na fila. */
 export interface FilaDeFoco {
+  /** A pasta do cofre existe e tem a pasta Orbi? Se não, a tela mostra "Não encontrei o cofre". */
+  cofreAcessivel: boolean
+  /** Caminho do cofre em uso (para mostrar na tela de erro). */
+  cofre: string | null
+  /** O que mudou, fora do Orbi, na tarefa que estava em foco (null se nada mudou). */
+  mudanca: Mudanca | null
   atual: Tarefa | null
   proxima: Tarefa | null
   /** Quantas tarefas ainda não concluídas. */
@@ -107,3 +113,12 @@ export type ResultadoDoAdiamento =
   { ok: true; anterior: string | null } | { ok: false; erro: string }
 
 export type ResultadoSimples = { ok: true } | { ok: false; erro: string }
+
+export type TipoDeMudanca = 'renomeada' | 'concluida' | 'alterada' | 'removida'
+
+/** Algo que aconteceu com a tarefa em foco enquanto o Orbi estava aberto (por exemplo, no Obsidian). */
+export interface Mudanca {
+  tipo: TipoDeMudanca
+  /** A tarefa como está agora; null se ela não existe mais. */
+  tarefa: Tarefa | null
+}
