@@ -27,8 +27,10 @@ import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
 import { montarFilaDeFoco } from './cofre/tarefas'
 import { mudarStatusDaTarefa } from './cofre/status'
+import { ehTarefa, restaurarTarefa } from './cofre/restauro'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from './cofre/edicao'
-import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa, dataComTracos } from './cofre/captura'
+import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from './cofre/captura'
+import { dataComTracos } from './cofre/datas'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
 // sugere uma pasta de teste. Para usar outra pasta de teste, defina ORBI_COFRE.
@@ -81,11 +83,31 @@ export function registrarPedidos(): void {
   })
 
   // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).
-  ipcMain.handle('ler-fila', (_evento, puladas: unknown): FilaDeFoco => {
+  ipcMain.handle('ler-fila', (_evento, puladas: unknown, acompanhando: unknown): FilaDeFoco => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
-    if (!cofre) return { atual: null, proxima: null, naFila: 0, adiadas: 0, total: 0, ignoradas: 0 }
+    if (!cofre) {
+      return {
+        cofreAcessivel: false,
+        cofre: null,
+        mudanca: null,
+        atual: null,
+        proxima: null,
+        naFila: 0,
+        adiadas: 0,
+        total: 0,
+        ignoradas: 0
+      }
+    }
     const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
-    return montarFilaDeFoco(cofre, lista)
+    const antes = ehTarefa(acompanhando) ? acompanhando : null
+    return montarFilaDeFoco(cofre, lista, undefined, antes)
+  })
+
+  // "Restaurar a tarefa": recria a nota apagada, só com os campos (o texto das anotações não volta).
+  ipcMain.handle('restaurar-tarefa', (_evento, tarefa: unknown): ResultadoSimples => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre || !ehTarefa(tarefa)) return { ok: false, erro: 'Pedido inválido.' }
+    return restaurarTarefa(cofre, tarefa)
   })
 
   // Concluir e Desfazer mudam só o campo `status` da nota. Antes de gravar, garante o backup do dia.

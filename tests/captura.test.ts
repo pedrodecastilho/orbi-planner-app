@@ -6,11 +6,11 @@ import { prepararCofre } from '../src/main/cofre/estrutura'
 import {
   TAMANHO_MAXIMO_DO_TITULO,
   criarTarefa,
-  dataComTracos,
   montarNota,
   nomeDeArquivoSeguro,
   proximoId
 } from '../src/main/cofre/captura'
+import { dataComTracos } from '../src/main/cofre/datas'
 import { lerTarefaDoTexto } from '../src/main/cofre/tarefas'
 
 const agora = new Date(2026, 10, 19, 14, 30, 0)

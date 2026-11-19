@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Tarefa } from '../src/shared/tipos'
+import { prepararCofre } from '../src/main/cofre/estrutura'
 import {
   lerPrazo,
   lerPrioridade,
@@ -195,6 +196,7 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
 
   beforeEach(() => {
     cofre = mkdtempSync(join(tmpdir(), 'orbi-tarefas-'))
+    prepararCofre(cofre)
     pasta = join(cofre, 'Orbi', 'Tarefas')
     mkdirSync(pasta, { recursive: true })
   })
@@ -234,6 +236,9 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
 
   it('fila vazia', () => {
     expect(montarFilaDeFoco(cofre)).toEqual({
+      cofreAcessivel: true,
+      cofre,
+      mudanca: null,
       atual: null,
       proxima: null,
       naFila: 0,

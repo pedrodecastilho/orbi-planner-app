@@ -14,12 +14,12 @@
 // Somos tolerantes: o arquivo pode ter sido editado à mão no Obsidian, então um campo
 // ausente ou escrito de outro jeito vira um valor padrão em vez de um erro.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { FilaDeFoco, Prioridade, StatusTarefa, Tarefa } from '../../shared/tipos'
-import { dataComTracos } from './captura'
-import { NOME_DA_PASTA } from './estrutura'
+import type { FilaDeFoco, Mudanca, Prioridade, StatusTarefa, Tarefa } from '../../shared/tipos'
+import { dataComTracos } from './datas'
+import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
 
 export const PASTA_DE_TAREFAS = 'Tarefas'
 
@@ -168,12 +168,65 @@ export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas
   return { tarefas, ignoradas }
 }
 
-/** A fila de foco do cofre: a tarefa de agora, a seguinte e as contagens. `hoje` é AAAA-MM-DD. */
+/**
+ * Compara a tarefa que estava em foco com o que está no cofre agora e diz o que mudou fora do Orbi.
+ * Devolve null se nada mudou. A ordem das tarefas na fila não conta; só o arquivo da tarefa.
+ */
+export function descobrirMudanca(todas: Tarefa[], antes: Tarefa): Mudanca | null {
+  const agora = todas.find((t) => t.arquivo === antes.arquivo)
+
+  if (!agora) {
+    // O arquivo sumiu. Se existe uma nota com o mesmo id, foi renomeada (o id é o que nos guia).
+    const renomeada = antes.id !== null ? todas.find((t) => t.id === antes.id) : undefined
+    return renomeada ? { tipo: 'renomeada', tarefa: renomeada } : { tipo: 'removida', tarefa: null }
+  }
+  if (agora.status === 'concluida' && antes.status !== 'concluida') {
+    return { tipo: 'concluida', tarefa: agora }
+  }
+  const mudou =
+    agora.status !== antes.status ||
+    agora.prioridade !== antes.prioridade ||
+    agora.prazo !== antes.prazo ||
+    agora.adiadaAte !== antes.adiadaAte
+  return mudou ? { tipo: 'alterada', tarefa: agora } : null
+}
+
+function ehPasta(caminho: string): boolean {
+  try {
+    return statSync(caminho).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/** Uma fila vazia, para quando o cofre não está acessível. */
+function filaSemCofre(pastaDoCofre: string): FilaDeFoco {
+  return {
+    cofreAcessivel: false,
+    cofre: pastaDoCofre,
+    mudanca: null,
+    atual: null,
+    proxima: null,
+    naFila: 0,
+    adiadas: 0,
+    total: 0,
+    ignoradas: 0
+  }
+}
+
+/**
+ * A fila de foco do cofre: a tarefa de agora, a seguinte e as contagens. `hoje` é AAAA-MM-DD.
+ * `acompanhando` é a tarefa que estava em foco na última leitura; se ela mudou fora do Orbi,
+ * o resultado traz o que mudou.
+ */
 export function montarFilaDeFoco(
   pastaDoCofre: string,
   puladas: string[] = [],
-  hoje: string = dataComTracos(new Date())
+  hoje: string = dataComTracos(new Date()),
+  acompanhando: Tarefa | null = null
 ): FilaDeFoco {
+  if (!ehPasta(pastaDoCofre) || !cofreEstaPronto(pastaDoCofre)) return filaSemCofre(pastaDoCofre)
+
   const { tarefas, ignoradas } = lerTarefas(pastaDoCofre)
   // Tarefa "deixada para amanhã" fica fora da fila até a data chegar.
   const adiadas = tarefas.filter(
@@ -182,6 +235,9 @@ export function montarFilaDeFoco(
   const visiveis = tarefas.filter((t) => !adiadas.includes(t))
   const fila = aplicarPuladas(ordenarFila(visiveis), puladas)
   return {
+    cofreAcessivel: true,
+    cofre: pastaDoCofre,
+    mudanca: acompanhando ? descobrirMudanca(tarefas, acompanhando) : null,
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,
     naFila: fila.length,

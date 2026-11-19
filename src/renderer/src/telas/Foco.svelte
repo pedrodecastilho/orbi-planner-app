@@ -9,18 +9,68 @@
   import type { FilaDeFoco, InfoDoBackup, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
   import Captura from './Captura.svelte'
   import Editar from './Editar.svelte'
+  import TarefaRemovida from './TarefaRemovida.svelte'
+  import CofreInacessivel from './CofreInacessivel.svelte'
   import { descreverBackup } from '../backup'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
 
+  interface Props {
+    aoEscolherOutraPasta: () => void
+  }
+  let { aoEscolherOutraPasta }: Props = $props()
+
   let fila = $state<FilaDeFoco | null>(null)
+
+  // A tarefa que estava em foco na última leitura. Serve para notar o que mudou FORA do Orbi
+  // (no Obsidian, por exemplo) enquanto a janela estava em segundo plano.
+  let acompanhada = $state<Tarefa | null>(null)
+  // Tarefa em foco que foi apagada fora do Orbi: a tela cheia pede uma decisão.
+  let removida = $state<Tarefa | null>(null)
 
   // Tarefas puladas, na ordem em que foram puladas. Ficam só na memória: ao fechar o Orbi, a
   // ordem volta ao normal. (Pular não grava nada no arquivo.)
   let puladas = $state<string[]>([])
 
   // Relê as tarefas do cofre. O Obsidian pode ter mudado os arquivos desde a última vez.
-  async function atualizarFila(): Promise<void> {
-    fila = await window.api.lerFila([...puladas])
+  // `externo` = a leitura é para descobrir mudanças feitas fora do Orbi (ao voltar para a janela).
+  // Depois das ações do próprio Orbi não se compara nada, senão ele estranharia o que ele mesmo fez.
+  async function atualizarFila(externo = false): Promise<void> {
+    const antes = externo ? acompanhada : null
+    const nova = await window.api.lerFila([...puladas], antes ? $state.snapshot(antes) : null)
+    fila = nova
+    acompanhada = nova.atual
+    avisarDaMudanca(nova, antes)
+  }
+
+  function avisarDaMudanca(nova: FilaDeFoco, antes: Tarefa | null): void {
+    const mudanca = nova.mudanca
+    if (!mudanca || !antes) return
+    if (mudanca.tipo === 'removida') {
+      removida = antes
+      return
+    }
+    const titulo = mudanca.tarefa?.titulo ?? antes.titulo
+    const textos = {
+      renomeada: `A tarefa foi renomeada no Obsidian: ${titulo}.`,
+      concluida: `Tarefa concluída no Obsidian: ${titulo}.`,
+      alterada: `A tarefa foi alterada no Obsidian: ${titulo}.`
+    }
+    mostrarAviso({ texto: textos[mudanca.tipo] }, 10)
+  }
+
+  function seguirDaRemovida(): void {
+    removida = null
+    void atualizarFila()
+  }
+
+  // Devolve a mensagem de erro, ou null se deu certo.
+  async function restaurarRemovida(): Promise<string | null> {
+    if (!removida) return null
+    const resultado = await window.api.restaurarTarefa($state.snapshot(removida))
+    if (!resultado.ok) return resultado.erro
+    removida = null
+    await atualizarFila()
+    return null
   }
 
   // ---- Aviso na faixa de cima: "Concluída: ..." com Desfazer (6 s) ou informativo (10 s) ----
@@ -61,7 +111,7 @@
   let editando = $state(false)
 
   // Com um popup aberto, os atalhos e botões do painel ficam desligados.
-  const popupAberto = $derived(capturando || editando)
+  const popupAberto = $derived(capturando || editando || removida !== null)
 
   function abrirEdicao(): void {
     if (fila?.atual) editando = true
@@ -161,14 +211,20 @@
     fazendo = false
   }
 
+  function aoVoltarAoFoco(): void {
+    // Com uma ação em andamento ou um popup aberto, não comparamos nada.
+    if (ocupado || popupAberto) return
+    void atualizarFila(true)
+  }
+
   // Ao abrir: lê a fila e faz o backup do dia se ainda não houve. Sempre que a janela volta
   // a ser a ativa (depois de você editar algo no Obsidian), a fila é lida de novo.
   onMount(() => {
     void atualizarFila()
     void window.api.backupDoDia().then(aplicar)
-    window.addEventListener('focus', atualizarFila)
+    window.addEventListener('focus', aoVoltarAoFoco)
     return () => {
-      window.removeEventListener('focus', atualizarFila)
+      window.removeEventListener('focus', aoVoltarAoFoco)
       clearTimeout(temporizador)
     }
   })
@@ -194,105 +250,115 @@
 
 <svelte:window onkeydown={aoTeclar} />
 
-<!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
-<main class="tela" inert={popupAberto}>
-  {#if aviso}
-    <div class="o-banner faixa" role="status">
-      <span>{aviso.texto}</span>
-      {#if aviso.desfazer}
-        <div class="o-banner__actions">
-          <button class="link" onclick={desfazer}>Desfazer</button>
-        </div>
-      {/if}
-    </div>
-  {/if}
-  <div class="o-panel miolo">
-    {#if fila?.atual}
-      <div class="agora">
-        <p class="o-context">{linhaDeContexto(fila.atual)}</p>
-        <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
-          {fila.atual.titulo}
-        </button>
-        {#if prazo || fila.atual.prioridade === 'alta'}
-          <div class="o-chips">
-            {#if prazo}
-              <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
-            {/if}
-            {#if fila.atual.prioridade === 'alta'}
-              <span class="o-chip o-chip--focus">Prioridade alta</span>
-            {/if}
+{#if fila && !fila.cofreAcessivel}
+  <CofreInacessivel
+    caminho={fila.cofre}
+    aoTentarDeNovo={() => atualizarFila()}
+    {aoEscolherOutraPasta}
+  />
+{:else if removida}
+  <TarefaRemovida tarefa={removida} aoSeguir={seguirDaRemovida} aoRestaurar={restaurarRemovida} />
+{:else}
+  <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
+  <main class="tela" inert={popupAberto}>
+    {#if aviso}
+      <div class="o-banner faixa" role="status">
+        <span>{aviso.texto}</span>
+        {#if aviso.desfazer}
+          <div class="o-banner__actions">
+            <button class="link" onclick={desfazer}>Desfazer</button>
           </div>
         {/if}
-        <div class="o-actions acoes">
-          <button
-            class="o-button o-button--primary"
-            bind:this={botaoConcluir}
-            onclick={concluir}
-            disabled={ocupado}
-            title="Ctrl+Enter"
-          >
-            Concluir
-          </button>
-          <button
-            class="o-button o-button--secondary"
-            onclick={pular}
-            disabled={ocupado || fila.naFila < 2}
-            title="Ctrl+→"
-          >
-            Pular
-          </button>
-        </div>
       </div>
-      {#if fila.proxima}
-        <p class="o-next">Depois: {fila.proxima.titulo}</p>
-      {/if}
-    {:else if fila && fila.total > 0}
-      <p class="o-title">Nada na fila agora.</p>
-      <p class="o-body">
-        {#if fila.adiadas > 0}
-          {fila.adiadas === 1
-            ? '1 tarefa ficou para amanhã.'
-            : `${fila.adiadas} tarefas ficaram para amanhã.`}
-        {:else}
-          Todas as tarefas estão concluídas.
+    {/if}
+    <div class="o-panel miolo">
+      {#if fila?.atual}
+        <div class="agora">
+          <p class="o-context">{linhaDeContexto(fila.atual)}</p>
+          <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
+            {fila.atual.titulo}
+          </button>
+          {#if prazo || fila.atual.prioridade === 'alta'}
+            <div class="o-chips">
+              {#if prazo}
+                <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
+              {/if}
+              {#if fila.atual.prioridade === 'alta'}
+                <span class="o-chip o-chip--focus">Prioridade alta</span>
+              {/if}
+            </div>
+          {/if}
+          <div class="o-actions acoes">
+            <button
+              class="o-button o-button--primary"
+              bind:this={botaoConcluir}
+              onclick={concluir}
+              disabled={ocupado}
+              title="Ctrl+Enter"
+            >
+              Concluir
+            </button>
+            <button
+              class="o-button o-button--secondary"
+              onclick={pular}
+              disabled={ocupado || fila.naFila < 2}
+              title="Ctrl+→"
+            >
+              Pular
+            </button>
+          </div>
+        </div>
+        {#if fila.proxima}
+          <p class="o-next">Depois: {fila.proxima.titulo}</p>
         {/if}
-      </p>
-      <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
-    {:else}
-      <p class="o-title">Nada em foco ainda.</p>
-      <p class="o-body">Capture uma tarefa para começar.</p>
-      <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
-    {/if}
-    {#if fila && fila.ignoradas > 0}
-      <p class="o-body leitura">
-        {fila.ignoradas === 1
-          ? '1 nota em Tarefas não pôde ser lida.'
-          : `${fila.ignoradas} notas em Tarefas não puderam ser lidas.`}
-      </p>
-    {/if}
-  </div>
-
-  <footer class="rodape">
-    <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
-    <div class="links">
-      <button class="link" onclick={abrirCaptura}>Capturar tarefa (Ctrl+N)</button>
-      <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
+      {:else if fila && fila.total > 0}
+        <p class="o-title">Nada na fila agora.</p>
+        <p class="o-body">
+          {#if fila.adiadas > 0}
+            {fila.adiadas === 1
+              ? '1 tarefa ficou para amanhã.'
+              : `${fila.adiadas} tarefas ficaram para amanhã.`}
+          {:else}
+            Todas as tarefas estão concluídas.
+          {/if}
+        </p>
+        <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
+      {:else}
+        <p class="o-title">Nada em foco ainda.</p>
+        <p class="o-body">Capture uma tarefa para começar.</p>
+        <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
+      {/if}
+      {#if fila && fila.ignoradas > 0}
+        <p class="o-body leitura">
+          {fila.ignoradas === 1
+            ? '1 nota em Tarefas não pôde ser lida.'
+            : `${fila.ignoradas} notas em Tarefas não puderam ser lidas.`}
+        </p>
+      {/if}
     </div>
-  </footer>
-</main>
 
-{#if capturando}
-  <Captura aoSalvar={aoCapturar} aoFechar={() => (capturando = false)} />
-{/if}
+    <footer class="rodape">
+      <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
+      <div class="links">
+        <button class="link" onclick={abrirCaptura}>Capturar tarefa (Ctrl+N)</button>
+        <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
+      </div>
+    </footer>
+  </main>
 
-{#if editando && fila?.atual}
-  {@const emEdicao = fila.atual}
-  <Editar
-    tarefa={emEdicao}
-    aoSalvar={aoEditar}
-    aoAdiar={(anterior) => aoAdiar(emEdicao, anterior)}
-    aoFechar={() => (editando = false)}
-  />
+  {#if capturando}
+    <Captura aoSalvar={aoCapturar} aoFechar={() => (capturando = false)} />
+  {/if}
+
+  {#if editando && fila?.atual}
+    {@const emEdicao = fila.atual}
+    <Editar
+      tarefa={emEdicao}
+      aoSalvar={aoEditar}
+      aoAdiar={(anterior) => aoAdiar(emEdicao, anterior)}
+      aoFechar={() => (editando = false)}
+    />
+  {/if}
 {/if}
 
 <style>
