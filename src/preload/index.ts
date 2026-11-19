@@ -2,13 +2,19 @@
 // A tela não acessa o disco nem o Windows diretamente; só chama o que está aqui.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { EstadoInicial, ResultadoDaPreparacao, ResultadoDoBackup } from '../shared/tipos'
+import type {
+  EstadoInicial,
+  FilaDeFoco,
+  ResultadoDaPreparacao,
+  ResultadoDoBackup
+} from '../shared/tipos'
 
 const api = {
   estadoInicial: (): Promise<EstadoInicial> => ipcRenderer.invoke('estado-inicial'),
   escolherPasta: (): Promise<string | null> => ipcRenderer.invoke('escolher-pasta'),
   prepararCofre: (caminho: string): Promise<ResultadoDaPreparacao> =>
     ipcRenderer.invoke('preparar-cofre', caminho),
+  lerFila: (): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila'),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup')
 }
