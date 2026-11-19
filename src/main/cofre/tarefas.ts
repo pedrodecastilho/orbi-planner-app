@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import type { FilaDeFoco, Prioridade, StatusTarefa, Tarefa } from '../../shared/tipos'
+import { dataComTracos } from './captura'
 import { NOME_DA_PASTA } from './estrutura'
 
 export const PASTA_DE_TAREFAS = 'Tarefas'
@@ -98,7 +99,8 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
       prioridade: lerPrioridade(campos['prioridade']),
       prazo: lerPrazo(campos['prazo']),
       projeto: lerProjeto(campos['projeto']),
-      pomodoros: Number.isInteger(pomodoros) && pomodoros > 0 ? pomodoros : 0
+      pomodoros: Number.isInteger(pomodoros) && pomodoros > 0 ? pomodoros : 0,
+      adiadaAte: lerPrazo(campos['adiada_ate'])
     }
   }
 }
@@ -166,14 +168,24 @@ export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas
   return { tarefas, ignoradas }
 }
 
-/** A fila de foco do cofre: a tarefa de agora, a seguinte e as contagens. */
-export function montarFilaDeFoco(pastaDoCofre: string, puladas: string[] = []): FilaDeFoco {
+/** A fila de foco do cofre: a tarefa de agora, a seguinte e as contagens. `hoje` é AAAA-MM-DD. */
+export function montarFilaDeFoco(
+  pastaDoCofre: string,
+  puladas: string[] = [],
+  hoje: string = dataComTracos(new Date())
+): FilaDeFoco {
   const { tarefas, ignoradas } = lerTarefas(pastaDoCofre)
-  const fila = aplicarPuladas(ordenarFila(tarefas), puladas)
+  // Tarefa "deixada para amanhã" fica fora da fila até a data chegar.
+  const adiadas = tarefas.filter(
+    (t) => t.status !== 'concluida' && t.adiadaAte !== null && t.adiadaAte > hoje
+  )
+  const visiveis = tarefas.filter((t) => !adiadas.includes(t))
+  const fila = aplicarPuladas(ordenarFila(visiveis), puladas)
   return {
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,
     naFila: fila.length,
+    adiadas: adiadas.length,
     total: tarefas.length,
     ignoradas
   }

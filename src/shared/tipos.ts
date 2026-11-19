@@ -60,6 +60,8 @@ export interface Tarefa {
   /** Nome do projeto, sem os colchetes do link do Obsidian. */
   projeto: string | null
   pomodoros: number
+  /** "Deixada para amanhã": a tarefa fica fora da fila até esta data (AAAA-MM-DD). */
+  adiadaAte: string | null
 }
 
 /** O que a tela de foco mostra: a tarefa de agora, a seguinte e quantas há na fila. */
@@ -68,6 +70,8 @@ export interface FilaDeFoco {
   proxima: Tarefa | null
   /** Quantas tarefas ainda não concluídas. */
   naFila: number
+  /** Quantas ficaram de fora da fila por terem sido deixadas para depois. */
+  adiadas: number
   /** Quantas tarefas existem no total (inclusive concluídas). */
   total: number
   /** Notas que o Orbi não conseguiu ler (frontmatter quebrado, por exemplo). */
@@ -86,3 +90,20 @@ export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; err
 /** Resultado de mudar o status de uma tarefa (concluir ou desfazer). */
 export type ResultadoDeStatus =
   { ok: true; statusAnterior: StatusTarefa } | { ok: false; erro: string }
+
+/** O que a tela manda ao editar uma tarefa. */
+export interface PedidoDeEdicao {
+  arquivo: string
+  titulo: string
+  prioridade: Prioridade | null
+  /** AAAA-MM-DD ou null (sem prazo). */
+  prazo: string | null
+}
+
+export type ResultadoDaEdicao = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
+
+/** Resultado de "Deixar para amanhã": o valor que `adiada_ate` tinha antes serve ao Desfazer. */
+export type ResultadoDoAdiamento =
+  { ok: true; anterior: string | null } | { ok: false; erro: string }
+
+export type ResultadoSimples = { ok: true } | { ok: false; erro: string }

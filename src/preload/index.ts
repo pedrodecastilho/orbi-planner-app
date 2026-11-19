@@ -6,6 +6,10 @@ import type {
   EstadoInicial,
   FilaDeFoco,
   PedidoDeCaptura,
+  PedidoDeEdicao,
+  ResultadoDaEdicao,
+  ResultadoDoAdiamento,
+  ResultadoSimples,
   ResultadoDaCaptura,
   ResultadoDaPreparacao,
   ResultadoDeStatus,
@@ -19,6 +23,12 @@ const api = {
   prepararCofre: (caminho: string): Promise<ResultadoDaPreparacao> =>
     ipcRenderer.invoke('preparar-cofre', caminho),
   lerFila: (puladas: string[]): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila', puladas),
+  editarTarefa: (pedido: PedidoDeEdicao): Promise<ResultadoDaEdicao> =>
+    ipcRenderer.invoke('editar-tarefa', pedido),
+  adiarTarefa: (arquivo: string, ate: 'amanha' | string | null): Promise<ResultadoDoAdiamento> =>
+    ipcRenderer.invoke('adiar-tarefa', arquivo, ate),
+  abrirNoObsidian: (arquivo: string): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('abrir-no-obsidian', arquivo),
   mudarStatus: (arquivo: string, status: StatusTarefa): Promise<ResultadoDeStatus> =>
     ipcRenderer.invoke('mudar-status', arquivo, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>

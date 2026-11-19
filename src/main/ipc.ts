@@ -1,7 +1,7 @@
 // Os "pedidos" que a tela pode fazer ao processo principal. Cada um tem um nome (canal);
 // a ponte (src/preload) expõe só estes e nada mais.
 
-import { app, dialog, ipcMain } from 'electron'
+import { app, dialog, ipcMain, shell } from 'electron'
 import { statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { is } from '@electron-toolkit/utils'
@@ -9,6 +9,11 @@ import type {
   EstadoInicial,
   FilaDeFoco,
   PedidoDeCaptura,
+  PedidoDeEdicao,
+  Prioridade,
+  ResultadoDaEdicao,
+  ResultadoDoAdiamento,
+  ResultadoSimples,
   ResultadoDaCaptura,
   ResultadoDaPreparacao,
   ResultadoDeStatus,
@@ -22,6 +27,7 @@ import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
 import { montarFilaDeFoco } from './cofre/tarefas'
 import { mudarStatusDaTarefa } from './cofre/status'
+import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from './cofre/edicao'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa, dataComTracos } from './cofre/captura'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
@@ -77,7 +83,7 @@ export function registrarPedidos(): void {
   // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).
   ipcMain.handle('ler-fila', (_evento, puladas: unknown): FilaDeFoco => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
-    if (!cofre) return { atual: null, proxima: null, naFila: 0, total: 0, ignoradas: 0 }
+    if (!cofre) return { atual: null, proxima: null, naFila: 0, adiadas: 0, total: 0, ignoradas: 0 }
     const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
     return montarFilaDeFoco(cofre, lista)
   })
@@ -86,6 +92,61 @@ export function registrarPedidos(): void {
   ipcMain.handle('mudar-status', async (_evento, arquivo: unknown, status: unknown) => {
     return mudarStatus(arquivo, status)
   })
+
+  // Editar: título (renomeia a nota), prioridade e prazo. Antes de gravar, garante o backup do dia.
+  ipcMain.handle('editar-tarefa', async (_evento, pedido: unknown): Promise<ResultadoDaEdicao> => {
+    const p = pedido as Partial<PedidoDeEdicao> | null
+    const prioridades: Array<Prioridade | null> = ['alta', 'media', 'baixa', null]
+    if (
+      !p ||
+      typeof p.arquivo !== 'string' ||
+      typeof p.titulo !== 'string' ||
+      p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
+      !prioridades.includes(p.prioridade ?? null) ||
+      (p.prazo !== null && p.prazo !== undefined && !dataValida(p.prazo))
+    ) {
+      return { ok: false, erro: 'Pedido de edição inválido.' }
+    }
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+    await executarBackup(false)
+    return editarTarefa(cofre, p.arquivo, {
+      titulo: p.titulo,
+      prioridade: p.prioridade ?? null,
+      prazo: p.prazo ?? null
+    })
+  })
+
+  // "Deixar para amanhã" (ate = 'amanha') e o Desfazer (ate = a data anterior ou null).
+  ipcMain.handle(
+    'adiar-tarefa',
+    async (_evento, arquivo: unknown, ate: unknown): Promise<ResultadoDoAdiamento> => {
+      if (typeof arquivo !== 'string' || !(ate === null || ate === 'amanha' || dataValida(ate))) {
+        return { ok: false, erro: 'Pedido inválido.' }
+      }
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+      await executarBackup(false)
+      const data = ate === 'amanha' ? dataDoPrazo('amanha', new Date()) : ate
+      return definirAdiamento(cofre, arquivo, data)
+    }
+  )
+
+  // "Abrir no Obsidian": o Windows entrega o endereço obsidian:// ao Obsidian (testado no protótipo).
+  ipcMain.handle(
+    'abrir-no-obsidian',
+    async (_evento, arquivo: unknown): Promise<ResultadoSimples> => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      const caminho = cofre ? caminhoDaNota(cofre, arquivo) : null
+      if (!caminho) return { ok: false, erro: 'Esta tarefa não está mais no cofre.' }
+      try {
+        await shell.openExternal(`obsidian://open?path=${encodeURIComponent(caminho)}`)
+        return { ok: true }
+      } catch {
+        return { ok: false, erro: 'Não consegui abrir o Obsidian.' }
+      }
+    }
+  )
 
   // Captura: cria a nota da tarefa. Antes da primeira gravação do dia garante que existe backup.
   ipcMain.handle(

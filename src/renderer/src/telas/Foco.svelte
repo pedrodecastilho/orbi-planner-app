@@ -1,13 +1,14 @@
 <!--
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
-  Já captura (Ctrl+N), conclui (Ctrl+Enter) e pula (Ctrl+→), com aviso de 6 s e Desfazer.
-  Editar chega na próxima etapa.
+  Captura (Ctrl+N), conclui (Ctrl+Enter), pula (Ctrl+→) e edita (Ctrl+E ou clique no título),
+  com aviso de 6 s e Desfazer onde cabe.
   A linha de backup no rodapé é provisória: na fatia 7 ela passa para a tela de Configurações.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { FilaDeFoco, InfoDoBackup, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
   import Captura from './Captura.svelte'
+  import Editar from './Editar.svelte'
   import { descreverBackup } from '../backup'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
 
@@ -56,12 +57,43 @@
     void atualizarFila()
   }
 
+  // ---- Editar a tarefa em foco ----
+  let editando = $state(false)
+
+  // Com um popup aberto, os atalhos e botões do painel ficam desligados.
+  const popupAberto = $derived(capturando || editando)
+
+  function abrirEdicao(): void {
+    if (fila?.atual) editando = true
+  }
+
+  function aoEditar(): void {
+    editando = false
+    mostrarAviso({ texto: 'Tarefa atualizada.' }, 6)
+    void atualizarFila()
+  }
+
+  function aoAdiar(tarefa: Tarefa, anterior: string | null): void {
+    editando = false
+    mostrarAviso(
+      {
+        texto: `Deixada para amanhã: ${tarefa.titulo}.`,
+        desfazer: async () => {
+          await window.api.adiarTarefa(tarefa.arquivo, anterior)
+          await atualizarFila()
+        }
+      },
+      6
+    )
+    void atualizarFila()
+  }
+
   // ---- Concluir e Pular ----
   let ocupado = $state(false)
 
   async function concluir(): Promise<void> {
     const tarefa = fila?.atual
-    if (!tarefa || ocupado || capturando) return
+    if (!tarefa || ocupado || popupAberto) return
     ocupado = true
     const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
     if (resultado.ok) {
@@ -85,7 +117,7 @@
 
   async function pular(): Promise<void> {
     const tarefa = fila?.atual
-    if (!tarefa || ocupado || capturando || (fila?.naFila ?? 0) < 2) return
+    if (!tarefa || ocupado || popupAberto || (fila?.naFila ?? 0) < 2) return
     const antes = [...puladas]
     puladas = [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo]
     mostrarAviso(
@@ -102,10 +134,13 @@
   }
 
   function aoTeclar(evento: KeyboardEvent): void {
-    if (capturando) return
+    if (popupAberto) return
     if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
       evento.preventDefault()
       abrirCaptura()
+    } else if (evento.ctrlKey && evento.key.toLowerCase() === 'e') {
+      evento.preventDefault()
+      abrirEdicao()
     } else if (evento.ctrlKey && evento.key === 'Enter') {
       evento.preventDefault()
       void concluir()
@@ -153,14 +188,14 @@
   let botaoConcluir = $state<HTMLButtonElement>()
   const chaveDaTarefa = $derived(fila?.atual?.arquivo ?? null)
   $effect(() => {
-    if (chaveDaTarefa && !capturando) botaoConcluir?.focus()
+    if (chaveDaTarefa && !popupAberto) botaoConcluir?.focus()
   })
 </script>
 
 <svelte:window onkeydown={aoTeclar} />
 
 <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
-<main class="tela" inert={capturando}>
+<main class="tela" inert={popupAberto}>
   {#if aviso}
     <div class="o-banner faixa" role="status">
       <span>{aviso.texto}</span>
@@ -175,7 +210,9 @@
     {#if fila?.atual}
       <div class="agora">
         <p class="o-context">{linhaDeContexto(fila.atual)}</p>
-        <p class="o-task">{fila.atual.titulo}</p>
+        <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
+          {fila.atual.titulo}
+        </button>
         {#if prazo || fila.atual.prioridade === 'alta'}
           <div class="o-chips">
             {#if prazo}
@@ -211,7 +248,15 @@
       {/if}
     {:else if fila && fila.total > 0}
       <p class="o-title">Nada na fila agora.</p>
-      <p class="o-body">Todas as tarefas estão concluídas.</p>
+      <p class="o-body">
+        {#if fila.adiadas > 0}
+          {fila.adiadas === 1
+            ? '1 tarefa ficou para amanhã.'
+            : `${fila.adiadas} tarefas ficaram para amanhã.`}
+        {:else}
+          Todas as tarefas estão concluídas.
+        {/if}
+      </p>
       <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
     {:else}
       <p class="o-title">Nada em foco ainda.</p>
@@ -240,6 +285,16 @@
   <Captura aoSalvar={aoCapturar} aoFechar={() => (capturando = false)} />
 {/if}
 
+{#if editando && fila?.atual}
+  {@const emEdicao = fila.atual}
+  <Editar
+    tarefa={emEdicao}
+    aoSalvar={aoEditar}
+    aoAdiar={(anterior) => aoAdiar(emEdicao, anterior)}
+    aoFechar={() => (editando = false)}
+  />
+{/if}
+
 <style>
   .tela {
     height: 100%;
@@ -263,6 +318,26 @@
   }
   .acoes {
     margin-top: var(--space-2);
+  }
+  /* O título é um botão (clicar abre a edição), mas com cara de texto. */
+  .titulo {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .titulo:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-underline-offset: 4px;
+  }
+  .titulo:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
   }
   .faixa {
     margin: var(--space-4) var(--space-4) 0;
