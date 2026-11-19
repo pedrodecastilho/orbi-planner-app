@@ -8,6 +8,8 @@ import { is } from '@electron-toolkit/utils'
 import type {
   EstadoInicial,
   FilaDeFoco,
+  PedidoDeCaptura,
+  ResultadoDaCaptura,
   ResultadoDaPreparacao,
   ResultadoDoBackup,
   SugestaoDeCofre
@@ -17,6 +19,7 @@ import { detectarCofreDoObsidian } from './cofre/detectar'
 import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
 import { montarFilaDeFoco } from './cofre/tarefas'
+import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa, dataComTracos } from './cofre/captura'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
 // sugere uma pasta de teste. Para usar outra pasta de teste, defina ORBI_COFRE.
@@ -75,11 +78,52 @@ export function registrarPedidos(): void {
     return montarFilaDeFoco(cofre)
   })
 
+  // Captura: cria a nota da tarefa. Antes da primeira gravação do dia garante que existe backup.
+  ipcMain.handle(
+    'capturar-tarefa',
+    async (_evento, pedido: unknown): Promise<ResultadoDaCaptura> => {
+      const p = pedido as Partial<PedidoDeCaptura> | null
+      // A tela é "de fora": conferimos cada campo antes de gravar qualquer coisa.
+      if (
+        !p ||
+        typeof p.titulo !== 'string' ||
+        p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
+        (p.prioridade !== null && p.prioridade !== 'alta') ||
+        (p.prazo !== null && p.prazo !== 'hoje' && p.prazo !== 'amanha')
+      ) {
+        return { ok: false, erro: 'Pedido de captura inválido.' }
+      }
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+
+      await executarBackup(false)
+
+      try {
+        const agora = new Date()
+        const prazo = p.prazo === null ? null : dataDoPrazo(p.prazo, agora)
+        const tarefa = criarTarefa(
+          cofre,
+          { titulo: p.titulo, prioridade: p.prioridade, prazo },
+          agora
+        )
+        return { ok: true, tarefa }
+      } catch (erro) {
+        return { ok: false, erro: erro instanceof Error ? erro.message : 'Não consegui capturar.' }
+      }
+    }
+  )
+
   // Backup do dia: ao abrir a tela de foco, faz o backup se ainda não houve nenhum hoje.
   ipcMain.handle('backup-do-dia', () => executarBackup(false))
 
   // "Fazer backup agora": sempre faz um novo.
   ipcMain.handle('fazer-backup', () => executarBackup(true))
+}
+
+function dataDoPrazo(prazo: 'hoje' | 'amanha', agora: Date): string {
+  const dia = new Date(agora)
+  if (prazo === 'amanha') dia.setDate(dia.getDate() + 1)
+  return dataComTracos(dia)
 }
 
 // Se dois pedidos chegarem juntos, o segundo espera o primeiro em vez de zipar o cofre duas vezes.

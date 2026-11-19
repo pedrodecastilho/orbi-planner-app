@@ -5,6 +5,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   EstadoInicial,
   FilaDeFoco,
+  PedidoDeCaptura,
+  ResultadoDaCaptura,
   ResultadoDaPreparacao,
   ResultadoDoBackup
 } from '../shared/tipos'
@@ -15,6 +17,8 @@ const api = {
   prepararCofre: (caminho: string): Promise<ResultadoDaPreparacao> =>
     ipcRenderer.invoke('preparar-cofre', caminho),
   lerFila: (): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila'),
+  capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
+    ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup')
 }
