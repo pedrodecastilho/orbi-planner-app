@@ -91,7 +91,8 @@ describe('montarNota', () => {
         prioridade: 'alta',
         prazo: '2026-11-20',
         projeto: null,
-        pomodoros: 0
+        pomodoros: 0,
+        adiadaAte: null
       }
     })
   })

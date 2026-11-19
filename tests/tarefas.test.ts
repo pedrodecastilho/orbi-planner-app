@@ -24,6 +24,7 @@ function tarefa(parcial: Partial<Tarefa> & { titulo: string }): Tarefa {
     prazo: null,
     projeto: null,
     pomodoros: 0,
+    adiadaAte: null,
     ...parcial
   }
 }
@@ -100,9 +101,15 @@ Anotações livres.
         prioridade: 'alta',
         prazo: '2026-11-18',
         projeto: 'AMS Cliente X',
-        pomodoros: 2
+        pomodoros: 2,
+        adiadaAte: null
       }
     })
+  })
+
+  it('lê o campo adiada_ate', () => {
+    const r = lerTarefaDoTexto('x.md', '---\nadiada_ate: 2026-11-20\n---\n')
+    expect('tarefa' in r && r.tarefa.adiadaAte).toBe('2026-11-20')
   })
 
   it('nota sem frontmatter vira tarefa pendente com o nome do arquivo', () => {
@@ -116,7 +123,8 @@ Anotações livres.
         prioridade: null,
         prazo: null,
         projeto: null,
-        pomodoros: 0
+        pomodoros: 0,
+        adiadaAte: null
       }
     })
   })
@@ -229,6 +237,7 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
       atual: null,
       proxima: null,
       naFila: 0,
+      adiadas: 0,
       total: 0,
       ignoradas: 0
     })

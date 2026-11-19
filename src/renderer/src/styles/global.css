@@ -15,3 +15,11 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none; /* é um app, não uma página: o texto não é selecionável por acidente */
 }
+
+/* Controles nativos (calendário do campo de data, barras de rolagem) seguem o tema do Orbi. */
+[data-theme='a-light'] {
+  color-scheme: light;
+}
+[data-theme='a-dark'] {
+  color-scheme: dark;
+}
