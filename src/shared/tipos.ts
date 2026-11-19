@@ -82,3 +82,7 @@ export interface PedidoDeCaptura {
 }
 
 export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
+
+/** Resultado de mudar o status de uma tarefa (concluir ou desfazer). */
+export type ResultadoDeStatus =
+  { ok: true; statusAnterior: StatusTarefa } | { ok: false; erro: string }

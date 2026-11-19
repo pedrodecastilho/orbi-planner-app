@@ -11,7 +11,9 @@ import type {
   PedidoDeCaptura,
   ResultadoDaCaptura,
   ResultadoDaPreparacao,
+  ResultadoDeStatus,
   ResultadoDoBackup,
+  StatusTarefa,
   SugestaoDeCofre
 } from '../shared/tipos'
 import { gravarCofreEscolhido, lerCofreEscolhido } from './configuracao'
@@ -19,6 +21,7 @@ import { detectarCofreDoObsidian } from './cofre/detectar'
 import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
 import { montarFilaDeFoco } from './cofre/tarefas'
+import { mudarStatusDaTarefa } from './cofre/status'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa, dataComTracos } from './cofre/captura'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
@@ -72,10 +75,16 @@ export function registrarPedidos(): void {
   })
 
   // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).
-  ipcMain.handle('ler-fila', (): FilaDeFoco => {
+  ipcMain.handle('ler-fila', (_evento, puladas: unknown): FilaDeFoco => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre) return { atual: null, proxima: null, naFila: 0, total: 0, ignoradas: 0 }
-    return montarFilaDeFoco(cofre)
+    const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
+    return montarFilaDeFoco(cofre, lista)
+  })
+
+  // Concluir e Desfazer mudam só o campo `status` da nota. Antes de gravar, garante o backup do dia.
+  ipcMain.handle('mudar-status', async (_evento, arquivo: unknown, status: unknown) => {
+    return mudarStatus(arquivo, status)
   })
 
   // Captura: cria a nota da tarefa. Antes da primeira gravação do dia garante que existe backup.
@@ -118,6 +127,18 @@ export function registrarPedidos(): void {
 
   // "Fazer backup agora": sempre faz um novo.
   ipcMain.handle('fazer-backup', () => executarBackup(true))
+}
+
+const STATUS_VALIDOS: StatusTarefa[] = ['pendente', 'fazendo', 'concluida']
+
+async function mudarStatus(arquivo: unknown, status: unknown): Promise<ResultadoDeStatus> {
+  if (typeof arquivo !== 'string' || !STATUS_VALIDOS.includes(status as StatusTarefa)) {
+    return { ok: false, erro: 'Pedido inválido.' }
+  }
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+  await executarBackup(false)
+  return mudarStatusDaTarefa(cofre, arquivo, status as StatusTarefa)
 }
 
 function dataDoPrazo(prazo: 'hoje' | 'amanha', agora: Date): string {

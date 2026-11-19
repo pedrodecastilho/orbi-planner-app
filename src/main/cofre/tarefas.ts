@@ -128,6 +128,21 @@ export function ordenarFila(tarefas: Tarefa[]): Tarefa[] {
     })
 }
 
+/**
+ * Aplica os "pulos": as tarefas puladas vão para o fim da fila, na ordem em que foram puladas
+ * (a pulada há mais tempo fica na frente das outras puladas). Nomes que não estão mais na fila
+ * são ignorados. Não altera a lista original.
+ */
+export function aplicarPuladas(fila: Tarefa[], puladas: string[]): Tarefa[] {
+  const naFila = new Set(fila.map((t) => t.arquivo))
+  const ativas = puladas.filter(
+    (arquivo, i) => naFila.has(arquivo) && puladas.indexOf(arquivo) === i
+  )
+  const normais = fila.filter((t) => !ativas.includes(t.arquivo))
+  const noFim = ativas.map((arquivo) => fila.find((t) => t.arquivo === arquivo) as Tarefa)
+  return [...normais, ...noFim]
+}
+
 /** Lê todas as notas de Orbi/Tarefas/ (só o nível de cima). Nota ilegível é contada, não derruba o resto. */
 export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas: number } {
   const pasta = join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
@@ -152,9 +167,9 @@ export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas
 }
 
 /** A fila de foco do cofre: a tarefa de agora, a seguinte e as contagens. */
-export function montarFilaDeFoco(pastaDoCofre: string): FilaDeFoco {
+export function montarFilaDeFoco(pastaDoCofre: string, puladas: string[] = []): FilaDeFoco {
   const { tarefas, ignoradas } = lerTarefas(pastaDoCofre)
-  const fila = ordenarFila(tarefas)
+  const fila = aplicarPuladas(ordenarFila(tarefas), puladas)
   return {
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,

@@ -8,7 +8,9 @@ import type {
   PedidoDeCaptura,
   ResultadoDaCaptura,
   ResultadoDaPreparacao,
-  ResultadoDoBackup
+  ResultadoDeStatus,
+  ResultadoDoBackup,
+  StatusTarefa
 } from '../shared/tipos'
 
 const api = {
@@ -16,7 +18,9 @@ const api = {
   escolherPasta: (): Promise<string | null> => ipcRenderer.invoke('escolher-pasta'),
   prepararCofre: (caminho: string): Promise<ResultadoDaPreparacao> =>
     ipcRenderer.invoke('preparar-cofre', caminho),
-  lerFila: (): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila'),
+  lerFila: (puladas: string[]): Promise<FilaDeFoco> => ipcRenderer.invoke('ler-fila', puladas),
+  mudarStatus: (arquivo: string, status: StatusTarefa): Promise<ResultadoDeStatus> =>
+    ipcRenderer.invoke('mudar-status', arquivo, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),

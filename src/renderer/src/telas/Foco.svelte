@@ -1,6 +1,7 @@
 <!--
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
-  Já captura (Ctrl+N); concluir, pular e editar chegam nas próximas etapas.
+  Já captura (Ctrl+N), conclui (Ctrl+Enter) e pula (Ctrl+→), com aviso de 6 s e Desfazer.
+  Editar chega na próxima etapa.
   A linha de backup no rodapé é provisória: na fatia 7 ela passa para a tela de Configurações.
 -->
 <script lang="ts">
@@ -12,15 +13,38 @@
 
   let fila = $state<FilaDeFoco | null>(null)
 
+  // Tarefas puladas, na ordem em que foram puladas. Ficam só na memória: ao fechar o Orbi, a
+  // ordem volta ao normal. (Pular não grava nada no arquivo.)
+  let puladas = $state<string[]>([])
+
   // Relê as tarefas do cofre. O Obsidian pode ter mudado os arquivos desde a última vez.
   async function atualizarFila(): Promise<void> {
-    fila = await window.api.lerFila()
+    fila = await window.api.lerFila([...puladas])
   }
 
-  // Captura rápida: o popup e o aviso de "capturada" que some sozinho (aviso informativo: 10 s).
-  let capturando = $state(false)
-  let aviso = $state<string | null>(null)
+  // ---- Aviso na faixa de cima: "Concluída: ..." com Desfazer (6 s) ou informativo (10 s) ----
+  interface Aviso {
+    texto: string
+    desfazer?: () => Promise<void> | void
+  }
+  let aviso = $state<Aviso | null>(null)
   let temporizador: ReturnType<typeof setTimeout> | undefined
+
+  function mostrarAviso(novo: Aviso, segundos: number): void {
+    aviso = novo
+    clearTimeout(temporizador)
+    temporizador = setTimeout(() => (aviso = null), segundos * 1000)
+  }
+
+  async function desfazer(): Promise<void> {
+    const acao = aviso?.desfazer
+    aviso = null
+    clearTimeout(temporizador)
+    await acao?.()
+  }
+
+  // ---- Captura rápida ----
+  let capturando = $state(false)
 
   function abrirCaptura(): void {
     capturando = true
@@ -28,19 +52,70 @@
 
   function aoCapturar(tarefa: Tarefa): void {
     capturando = false
-    aviso = `Capturada: ${tarefa.titulo}.`
-    clearTimeout(temporizador)
-    temporizador = setTimeout(() => (aviso = null), 10_000)
+    mostrarAviso({ texto: `Capturada: ${tarefa.titulo}.` }, 10)
     void atualizarFila()
   }
 
+  // ---- Concluir e Pular ----
+  let ocupado = $state(false)
+
+  async function concluir(): Promise<void> {
+    const tarefa = fila?.atual
+    if (!tarefa || ocupado || capturando) return
+    ocupado = true
+    const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
+    if (resultado.ok) {
+      const anterior = resultado.statusAnterior
+      mostrarAviso(
+        {
+          texto: `Concluída: ${tarefa.titulo}.`,
+          desfazer: async () => {
+            await window.api.mudarStatus(tarefa.arquivo, anterior)
+            await atualizarFila()
+          }
+        },
+        6
+      )
+    } else {
+      mostrarAviso({ texto: resultado.erro }, 10)
+    }
+    await atualizarFila()
+    ocupado = false
+  }
+
+  async function pular(): Promise<void> {
+    const tarefa = fila?.atual
+    if (!tarefa || ocupado || capturando || (fila?.naFila ?? 0) < 2) return
+    const antes = [...puladas]
+    puladas = [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo]
+    mostrarAviso(
+      {
+        texto: `Pulada: ${tarefa.titulo}.`,
+        desfazer: async () => {
+          puladas = antes
+          await atualizarFila()
+        }
+      },
+      6
+    )
+    await atualizarFila()
+  }
+
   function aoTeclar(evento: KeyboardEvent): void {
-    if (evento.ctrlKey && evento.key.toLowerCase() === 'n' && !capturando) {
+    if (capturando) return
+    if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
       evento.preventDefault()
       abrirCaptura()
+    } else if (evento.ctrlKey && evento.key === 'Enter') {
+      evento.preventDefault()
+      void concluir()
+    } else if (evento.ctrlKey && evento.key === 'ArrowRight') {
+      evento.preventDefault()
+      void pular()
     }
   }
 
+  // ---- Backup (provisório aqui) ----
   let ultimo = $state<InfoDoBackup | null>(null)
   let erro = $state<string | null>(null)
   let fazendo = $state(true)
@@ -73,6 +148,13 @@
   const situacao = $derived(
     fazendo ? 'Fazendo backup…' : erro ? erro : descreverBackup(ultimo, new Date())
   )
+
+  // Ao aparecer uma tarefa nova em foco, o teclado já fica em "Concluir".
+  let botaoConcluir = $state<HTMLButtonElement>()
+  const chaveDaTarefa = $derived(fila?.atual?.arquivo ?? null)
+  $effect(() => {
+    if (chaveDaTarefa && !capturando) botaoConcluir?.focus()
+  })
 </script>
 
 <svelte:window onkeydown={aoTeclar} />
@@ -80,7 +162,14 @@
 <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
 <main class="tela" inert={capturando}>
   {#if aviso}
-    <p class="o-banner aviso-captura" role="status">{aviso}</p>
+    <div class="o-banner faixa" role="status">
+      <span>{aviso.texto}</span>
+      {#if aviso.desfazer}
+        <div class="o-banner__actions">
+          <button class="link" onclick={desfazer}>Desfazer</button>
+        </div>
+      {/if}
+    </div>
   {/if}
   <div class="o-panel miolo">
     {#if fila?.atual}
@@ -97,6 +186,25 @@
             {/if}
           </div>
         {/if}
+        <div class="o-actions acoes">
+          <button
+            class="o-button o-button--primary"
+            bind:this={botaoConcluir}
+            onclick={concluir}
+            disabled={ocupado}
+            title="Ctrl+Enter"
+          >
+            Concluir
+          </button>
+          <button
+            class="o-button o-button--secondary"
+            onclick={pular}
+            disabled={ocupado || fila.naFila < 2}
+            title="Ctrl+→"
+          >
+            Pular
+          </button>
+        </div>
       </div>
       {#if fila.proxima}
         <p class="o-next">Depois: {fila.proxima.titulo}</p>
@@ -104,6 +212,7 @@
     {:else if fila && fila.total > 0}
       <p class="o-title">Nada na fila agora.</p>
       <p class="o-body">Todas as tarefas estão concluídas.</p>
+      <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
     {:else}
       <p class="o-title">Nada em foco ainda.</p>
       <p class="o-body">Capture uma tarefa para começar.</p>
@@ -150,10 +259,18 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-6);
+    width: 100%;
   }
-  .aviso-captura {
+  .acoes {
+    margin-top: var(--space-2);
+  }
+  .faixa {
     margin: var(--space-4) var(--space-4) 0;
     width: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
   .links {
     display: flex;
