@@ -7,6 +7,7 @@ import { isAbsolute } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import type {
   EstadoInicial,
+  FilaDeFoco,
   ResultadoDaPreparacao,
   ResultadoDoBackup,
   SugestaoDeCofre
@@ -15,6 +16,7 @@ import { gravarCofreEscolhido, lerCofreEscolhido } from './configuracao'
 import { detectarCofreDoObsidian } from './cofre/detectar'
 import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
+import { montarFilaDeFoco } from './cofre/tarefas'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
 // sugere uma pasta de teste. Para usar outra pasta de teste, defina ORBI_COFRE.
@@ -64,6 +66,13 @@ export function registrarPedidos(): void {
     const resultado = prepararCofre(caminho)
     gravarCofreEscolhido(app.getPath('userData'), caminho)
     return resultado
+  })
+
+  // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).
+  ipcMain.handle('ler-fila', (): FilaDeFoco => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre) return { atual: null, proxima: null, naFila: 0, total: 0, ignoradas: 0 }
+    return montarFilaDeFoco(cofre)
   })
 
   // Backup do dia: ao abrir a tela de foco, faz o backup se ainda não houve nenhum hoje.

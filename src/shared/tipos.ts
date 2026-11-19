@@ -41,3 +41,35 @@ export interface ResultadoDoBackup {
   /** Mensagem pronta para mostrar; null se deu certo. */
   erro: string | null
 }
+
+export type StatusTarefa = 'pendente' | 'fazendo' | 'concluida'
+export type Prioridade = 'alta' | 'media' | 'baixa'
+
+/** Uma tarefa lida de uma nota em Orbi/Tarefas/. */
+export interface Tarefa {
+  /** Campo `id` do frontmatter; null se a nota foi criada à mão e ainda não tem. */
+  id: string | null
+  /** Nome do arquivo sem `.md`. */
+  titulo: string
+  /** Nome do arquivo, com `.md`. */
+  arquivo: string
+  status: StatusTarefa
+  prioridade: Prioridade | null
+  /** Data limite, AAAA-MM-DD. */
+  prazo: string | null
+  /** Nome do projeto, sem os colchetes do link do Obsidian. */
+  projeto: string | null
+  pomodoros: number
+}
+
+/** O que a tela de foco mostra: a tarefa de agora, a seguinte e quantas há na fila. */
+export interface FilaDeFoco {
+  atual: Tarefa | null
+  proxima: Tarefa | null
+  /** Quantas tarefas ainda não concluídas. */
+  naFila: number
+  /** Quantas tarefas existem no total (inclusive concluídas). */
+  total: number
+  /** Notas que o Orbi não conseguiu ler (frontmatter quebrado, por exemplo). */
+  ignoradas: number
+}
