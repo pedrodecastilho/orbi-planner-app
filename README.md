@@ -16,12 +16,21 @@ npm run dev
 
 A janela abre e recarrega sozinha quando você salva um arquivo.
 
+Em desenvolvimento o Orbi usa uma **pasta de teste** (`C:\Dev\orbi-cofre-teste`) em vez do seu cofre
+real do Obsidian. Para usar outra pasta, defina `ORBI_COFRE` antes de rodar:
+
+```
+$env:ORBI_COFRE = "D:\minha-pasta-de-teste"
+npm run dev
+```
+
 ## Comandos úteis
 
 | Comando | O que faz |
 | --- | --- |
 | `npm run dev` | abre o app em modo de desenvolvimento |
 | `npm run typecheck` | confere os tipos do TypeScript e do Svelte |
+| `npm test` | roda os testes automáticos (Vitest) |
 | `npm run lint` | procura erros de estilo e de código |
 | `npm run build` | gera o app compilado na pasta `out` |
 

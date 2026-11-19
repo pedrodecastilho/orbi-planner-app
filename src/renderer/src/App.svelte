@@ -1,14 +1,32 @@
-<!-- Tela inicial: nada em foco ainda. As classes o-* vêm de styles/components.css (design system). -->
-<main class="o-panel o-vazio">
-  <p class="o-title">Nada em foco ainda.</p>
-  <p class="o-body">Capture uma tarefa para começar.</p>
-</main>
+<!-- Decide qual tela mostrar: primeiro uso, "Tudo pronto" ou a tela de foco. -->
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import type { EstadoInicial, ResultadoDaPreparacao } from '../../shared/tipos'
+  import PrimeiroUso from './telas/PrimeiroUso.svelte'
+  import TudoPronto from './telas/TudoPronto.svelte'
+  import Foco from './telas/Foco.svelte'
 
-<style>
-  /* Centraliza o texto na janela inteira. */
-  .o-vazio {
-    height: 100%;
-    box-sizing: border-box;
-    justify-content: center;
+  type Tela = 'carregando' | 'primeiro-uso' | 'tudo-pronto' | 'foco'
+
+  let tela = $state<Tela>('carregando')
+  let estado = $state<EstadoInicial | null>(null)
+  let preparacao = $state<ResultadoDaPreparacao | null>(null)
+
+  onMount(async () => {
+    estado = await window.api.estadoInicial()
+    tela = estado.cofre ? 'foco' : 'primeiro-uso'
+  })
+
+  function aoPreparar(resultado: ResultadoDaPreparacao): void {
+    preparacao = resultado
+    tela = 'tudo-pronto'
   }
-</style>
+</script>
+
+{#if tela === 'primeiro-uso' && estado}
+  <PrimeiroUso sugestao={estado.sugestao} {aoPreparar} />
+{:else if tela === 'tudo-pronto' && preparacao}
+  <TudoPronto {preparacao} aoComecar={() => (tela = 'foco')} />
+{:else if tela === 'foco'}
+  <Foco />
+{/if}
