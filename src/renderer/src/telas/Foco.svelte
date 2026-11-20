@@ -11,6 +11,11 @@
   import Editar from './Editar.svelte'
   import TarefaRemovida from './TarefaRemovida.svelte'
   import CofreInacessivel from './CofreInacessivel.svelte'
+  import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
+  import { estaNaPausa, estaSegurado, formatarTempo, legendaDoAnel } from '../relogio'
+  import Anel from './Anel.svelte'
+  import Pausa from './Pausa.svelte'
   import { descreverBackup } from '../backup'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
 
@@ -183,8 +188,53 @@
     await atualizarFila()
   }
 
+  // ---- Relógio do Pomodoro (o relógio vive no processo principal; aqui só mostramos e pedimos) ----
+  let relogio = $state<EstadoDoRelogio | null>(null)
+  let agoraMs = $state(Date.now()) // atualizado a cada instante, para o anel e o tempo andarem
+  const segurado = $derived(estaSegurado(relogio))
+
+  function alternarRelogio(): void {
+    if (!fila?.atual || popupAberto) return
+    void window.api.agirNoRelogio('alternar').then((e) => (relogio = e))
+  }
+
+  function voltarAoFocoDoRelogio(): void {
+    void window.api.agirNoRelogio('voltar').then((e) => (relogio = e))
+  }
+
+  function ehCampoDeTexto(alvo: EventTarget | null): boolean {
+    return (
+      alvo instanceof HTMLInputElement ||
+      alvo instanceof HTMLTextAreaElement ||
+      alvo instanceof HTMLSelectElement
+    )
+  }
+
+  // O Espaço pausa e retoma o relógio. Como o foco do teclado fica em "Concluir", seguramos o
+  // clique do botão (que o Espaço também faria) quando o Espaço foi usado para o relógio.
+  let espacoTratado = false
+
+  function aoSoltarTecla(evento: KeyboardEvent): void {
+    if (evento.code === 'Space' && espacoTratado) {
+      evento.preventDefault()
+      espacoTratado = false
+    }
+  }
+
   function aoTeclar(evento: KeyboardEvent): void {
     if (popupAberto) return
+    if (evento.code === 'Space' && !evento.ctrlKey && !evento.altKey && !evento.metaKey) {
+      if (ehCampoDeTexto(evento.target)) return
+      const noFoco = relogio?.fase === 'parado' || relogio?.fase === 'foco'
+      if (noFoco && fila?.atual) {
+        evento.preventDefault()
+        if (!evento.repeat) {
+          espacoTratado = true
+          alternarRelogio()
+        }
+      }
+      return
+    }
     if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
       evento.preventDefault()
       abrirCaptura()
@@ -222,8 +272,13 @@
   onMount(() => {
     void atualizarFila()
     void window.api.backupDoDia().then(aplicar)
+    void window.api.lerRelogio().then((e) => (relogio = e))
+    const parar = window.api.aoMudarORelogio((e) => (relogio = e))
+    const intervalo = setInterval(() => (agoraMs = Date.now()), 250)
     window.addEventListener('focus', aoVoltarAoFoco)
     return () => {
+      parar()
+      clearInterval(intervalo)
       window.removeEventListener('focus', aoVoltarAoFoco)
       clearTimeout(temporizador)
     }
@@ -248,7 +303,7 @@
   })
 </script>
 
-<svelte:window onkeydown={aoTeclar} />
+<svelte:window onkeydown={aoTeclar} onkeyup={aoSoltarTecla} />
 
 {#if fila && !fila.cofreAcessivel}
   <CofreInacessivel
@@ -271,71 +326,107 @@
         {/if}
       </div>
     {/if}
-    <div class="o-panel miolo">
-      {#if fila?.atual}
-        <div class="agora">
-          <p class="o-context">{linhaDeContexto(fila.atual, fila.rotina)}</p>
-          <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
-            {fila.atual.titulo}
-          </button>
-          {#if prazo || fila.atual.prioridade === 'alta'}
-            <div class="o-chips">
-              {#if prazo}
-                <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
-              {/if}
-              {#if fila.atual.prioridade === 'alta'}
-                <span class="o-chip o-chip--focus">Prioridade alta</span>
+    {#if relogio && estaNaPausa(relogio)}
+      <Pausa
+        {relogio}
+        agora={agoraMs}
+        depois={fila?.atual?.titulo ?? null}
+        aoVoltar={voltarAoFocoDoRelogio}
+      />
+    {:else}
+      <div class="o-panel miolo">
+        {#if fila?.atual}
+          <div class="agora">
+            <p class="o-context">
+              {segurado && relogio?.fase === 'foco'
+                ? 'Pausado por você'
+                : linhaDeContexto(fila.atual, fila.rotina)}
+            </p>
+            {#if relogio}
+              <Anel
+                progresso={calcularProgresso(relogio, agoraMs)}
+                tempo={formatarTempo(restanteAgora(relogio, agoraMs))}
+                legenda={legendaDoAnel(relogio)}
+                {segurado}
+              />
+            {/if}
+            <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
+              {fila.atual.titulo}
+            </button>
+            {#if prazo || fila.atual.prioridade === 'alta'}
+              <div class="o-chips">
+                {#if prazo}
+                  <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
+                {/if}
+                {#if fila.atual.prioridade === 'alta'}
+                  <span class="o-chip o-chip--focus">Prioridade alta</span>
+                {/if}
+              </div>
+            {/if}
+            <div class="o-actions acoes">
+              {#if segurado}
+                <button class="o-button o-button--primary" onclick={alternarRelogio} title="Espaço">
+                  {relogio?.fase === 'parado' ? 'Iniciar foco' : 'Retomar'}
+                </button>
+                <button
+                  class="o-button o-button--secondary"
+                  bind:this={botaoConcluir}
+                  onclick={concluir}
+                  disabled={ocupado}
+                  title="Ctrl+Enter"
+                >
+                  Concluir
+                </button>
+              {:else}
+                <button
+                  class="o-button o-button--primary"
+                  bind:this={botaoConcluir}
+                  onclick={concluir}
+                  disabled={ocupado}
+                  title="Ctrl+Enter"
+                >
+                  Concluir
+                </button>
+                <button
+                  class="o-button o-button--secondary"
+                  onclick={pular}
+                  disabled={ocupado || fila.naFila < 2}
+                  title="Ctrl+→"
+                >
+                  Pular
+                </button>
               {/if}
             </div>
-          {/if}
-          <div class="o-actions acoes">
-            <button
-              class="o-button o-button--primary"
-              bind:this={botaoConcluir}
-              onclick={concluir}
-              disabled={ocupado}
-              title="Ctrl+Enter"
-            >
-              Concluir
-            </button>
-            <button
-              class="o-button o-button--secondary"
-              onclick={pular}
-              disabled={ocupado || fila.naFila < 2}
-              title="Ctrl+→"
-            >
-              Pular
-            </button>
           </div>
-        </div>
-        {#if fila.proxima}
-          <p class="o-next">Depois: {fila.proxima.titulo}</p>
-        {/if}
-      {:else if fila && fila.total > 0}
-        <p class="o-title">Nada na fila agora.</p>
-        <p class="o-body">
-          {#if fila.adiadas > 0}
-            {fila.adiadas === 1
-              ? '1 tarefa ficou para amanhã.'
-              : `${fila.adiadas} tarefas ficaram para amanhã.`}
-          {:else}
-            Todas as tarefas estão concluídas.
+          {#if fila.proxima}
+            <p class="o-next">Depois: {fila.proxima.titulo}</p>
           {/if}
-        </p>
-        <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
-      {:else}
-        <p class="o-title">Nada em foco ainda.</p>
-        <p class="o-body">Capture uma tarefa para começar.</p>
-        <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
-      {/if}
-      {#if fila && fila.ignoradas > 0}
-        <p class="o-body leitura">
-          {fila.ignoradas === 1
-            ? '1 nota do Orbi não pôde ser lida.'
-            : `${fila.ignoradas} notas do Orbi não puderam ser lidas.`}
-        </p>
-      {/if}
-    </div>
+        {:else if fila && fila.total > 0}
+          <p class="o-title">Nada na fila agora.</p>
+          <p class="o-body">
+            {#if fila.adiadas > 0}
+              {fila.adiadas === 1
+                ? '1 tarefa ficou para amanhã.'
+                : `${fila.adiadas} tarefas ficaram para amanhã.`}
+            {:else}
+              Todas as tarefas estão concluídas.
+            {/if}
+          </p>
+          <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
+        {:else}
+          <p class="o-title">Nada em foco ainda.</p>
+          <p class="o-body">Capture uma tarefa para começar.</p>
+          <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
+        {/if}
+        {#if fila && fila.ignoradas > 0}
+          <p class="o-body leitura">
+            {fila.ignoradas === 1
+              ? '1 nota do Orbi não pôde ser lida.'
+              : `${fila.ignoradas} notas do Orbi não puderam ser lidas.`}
+          </p>
+        {/if}
+      </div>
+    {/if}
 
     <footer class="rodape">
       <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
@@ -368,9 +459,13 @@
     display: flex;
     flex-direction: column;
   }
+  /* A janela tem pouca altura: o painel encolhe e, só se o título for muito longo, rola por dentro. */
   .miolo {
     flex: 1;
+    min-height: 0;
     justify-content: center;
+    padding-bottom: var(--space-4);
+    overflow-y: auto;
   }
   /* A tarefa de agora fica no meio da janela; "Depois:" desce para o pé. */
   .agora {
@@ -379,7 +474,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     width: 100%;
   }
   .acoes {
@@ -422,7 +517,7 @@
     line-height: 16px;
   }
   .rodape {
-    padding: var(--space-3) var(--space-8) var(--space-6);
+    padding: var(--space-2) var(--space-8) var(--space-3);
     display: flex;
     flex-direction: column;
     align-items: center;

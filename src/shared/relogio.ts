@@ -1,0 +1,36 @@
+// O estado do relógio do Pomodoro, igual nos dois lados: o processo principal guarda e faz o
+// relógio andar; a tela só mostra.
+
+export type Fase = 'parado' | 'foco' | 'pausa' | 'pausa-longa' | 'espera-volta'
+
+export interface EstadoDoRelogio {
+  fase: Fase
+  /** Qual ciclo de foco (1 até `voltas`). Nas pausas, o ciclo que acabou de terminar. */
+  ciclo: number
+  /** Quantos ciclos de foco antes da pausa longa. */
+  voltas: number
+  /** O relógio está contando? (Falso: parado, pausado por você ou esperando você voltar.) */
+  correndo: boolean
+  /** Instante (ms desde 1970) em que a fase termina; só vale quando `correndo`. */
+  fimEm: number | null
+  /** Quanto falta (ms) quando o relógio não está correndo. */
+  restanteMs: number
+  /** Duração total da fase (ms): o que o anel mede. */
+  duracaoMs: number
+  /** Tamanho dos ciclos, para os textos ("pausa · 5 min"). */
+  minutosDaFase: number
+}
+
+export type AcaoDoRelogio = 'alternar' | 'voltar'
+
+/** Quanto falta agora (ms), nunca negativo. */
+export function restanteAgora(e: EstadoDoRelogio, agora: number): number {
+  return e.correndo && e.fimEm !== null ? Math.max(0, e.fimEm - agora) : e.restanteMs
+}
+
+/** O quanto do anel está preenchido, de 0 a 1. */
+export function progresso(e: EstadoDoRelogio, agora: number): number {
+  if (e.fase === 'espera-volta') return 1
+  if (e.duracaoMs <= 0) return 0
+  return Math.min(1, Math.max(0, 1 - restanteAgora(e, agora) / e.duracaoMs))
+}

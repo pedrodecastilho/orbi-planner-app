@@ -1,10 +1,11 @@
 // Os "pedidos" que a tela pode fazer ao processo principal. Cada um tem um nome (canal);
 // a ponte (src/preload) expõe só estes e nada mais.
 
-import { app, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { is } from '@electron-toolkit/utils'
+import type { EstadoDoRelogio } from '../shared/relogio'
 import type {
   EstadoInicial,
   FilaDeFoco,
@@ -31,6 +32,8 @@ import { ehTarefa, restaurarTarefa } from './cofre/restauro'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from './cofre/edicao'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from './cofre/captura'
 import { dataComTracos } from './cofre/datas'
+import { lerConfiguracaoDoCofre } from './pomodoro/configuracao'
+import { Relogio } from './pomodoro/relogio'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
@@ -54,6 +57,8 @@ function ehPasta(caminho: string): boolean {
 }
 
 export function registrarPedidos(): void {
+  registrarORelogio()
+
   // Ao abrir: já existe um cofre escolhido e pronto? Se não, qual pasta sugerir?
   ipcMain.handle('estado-inicial', (): EstadoInicial => {
     const escolhido = lerCofreEscolhido(app.getPath('userData'))
@@ -272,4 +277,29 @@ function executarBackup(forcar: boolean): Promise<ResultadoDoBackup> {
     emAndamento = null
   })
   return emAndamento
+}
+
+// O relógio do Pomodoro vive aqui (no processo principal) para continuar certo com a janela escondida.
+// A tela só mostra o estado e pede: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco".
+function registrarORelogio(): void {
+  const relogio = new Relogio({
+    lerConfiguracao: () => lerConfiguracaoDoCofre(lerCofreEscolhido(app.getPath('userData'))),
+    aoMudar: (estado) => {
+      for (const janela of BrowserWindow.getAllWindows()) {
+        if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
+      }
+    },
+    aoAcontecer: () => {
+      // Sons e notificações chegam na próxima etapa.
+    }
+  })
+  relogio.iniciar()
+  app.on('before-quit', () => relogio.parar())
+
+  ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
+
+  ipcMain.handle('relogio-agir', (_evento, acao: unknown): EstadoDoRelogio => {
+    if (acao === 'alternar' || acao === 'voltar') relogio.agir(acao)
+    return relogio.estadoAtual()
+  })
 }

@@ -16,6 +16,8 @@ function criarJanela(): void {
   const janela = new BrowserWindow({
     width: LARGURA,
     height: ALTURA,
+    // 360 x 560 é o tamanho da ÁREA DA TELA (como no design system), sem contar a barra do Windows.
+    useContentSize: true,
     title: 'Orbi',
     show: false, // só mostra quando a tela estiver pronta, para não piscar em branco
     autoHideMenuBar: true,
