@@ -62,6 +62,8 @@ export interface Tarefa {
   pomodoros: number
   /** "Deixada para amanhã": a tarefa fica fora da fila até esta data (AAAA-MM-DD). */
   adiadaAte: string | null
+  /** Se a tarefa é um item da Rotina.md do dia: qual item, em que dia valeu e em que posição. */
+  rotina: { item: string; data: string | null; ordem: number | null } | null
 }
 
 /** O que a tela de foco mostra: a tarefa de agora, a seguinte e quantas há na fila. */
@@ -72,6 +74,8 @@ export interface FilaDeFoco {
   cofre: string | null
   /** O que mudou, fora do Orbi, na tarefa que estava em foco (null se nada mudou). */
   mudanca: Mudanca | null
+  /** Se a tarefa de agora é da rotina: a posição dela entre os itens do dia ("2 de 4"). */
+  rotina: { posicao: number; total: number } | null
   atual: Tarefa | null
   proxima: Tarefa | null
   /** Quantas tarefas ainda não concluídas. */

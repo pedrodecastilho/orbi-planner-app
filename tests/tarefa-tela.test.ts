@@ -33,7 +33,8 @@ describe('linhaDeContexto', () => {
     prazo: null,
     projeto: null,
     pomodoros: 0,
-    adiadaAte: null
+    adiadaAte: null,
+    rotina: null
   }
   it('só "Agora" sem projeto', () => {
     expect(linhaDeContexto(base)).toBe('Agora')

@@ -274,7 +274,7 @@
     <div class="o-panel miolo">
       {#if fila?.atual}
         <div class="agora">
-          <p class="o-context">{linhaDeContexto(fila.atual)}</p>
+          <p class="o-context">{linhaDeContexto(fila.atual, fila.rotina)}</p>
           <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
             {fila.atual.titulo}
           </button>
