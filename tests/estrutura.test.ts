@@ -16,18 +16,19 @@ afterEach(() => {
 })
 
 describe('prepararCofre', () => {
-  it('cria Orbi/ com os três arquivos e a pasta Tarefas', () => {
+  it('cria Orbi/ com os três arquivos e as pastas Tarefas e Rotinas', () => {
     const resultado = prepararCofre(cofre)
 
     expect(resultado.pastaOrbi).toBe(join(cofre, 'Orbi'))
     expect(resultado.criados.sort()).toEqual(
-      ['Configuracoes.md', 'Lembretes.md', 'Rotina.md', 'Tarefas/'].sort()
+      ['Configuracoes.md', 'Lembretes.md', 'Rotina.md', 'Rotinas/', 'Tarefas/'].sort()
     )
     expect(resultado.jaExistiam).toEqual([])
     expect(existsSync(join(cofre, 'Orbi', 'Rotina.md'))).toBe(true)
     expect(existsSync(join(cofre, 'Orbi', 'Lembretes.md'))).toBe(true)
     expect(existsSync(join(cofre, 'Orbi', 'Configuracoes.md'))).toBe(true)
     expect(statSync(join(cofre, 'Orbi', 'Tarefas')).isDirectory()).toBe(true)
+    expect(statSync(join(cofre, 'Orbi', 'Rotinas')).isDirectory()).toBe(true)
   })
 
   it('cria também a pasta do cofre se ela ainda não existir', () => {
@@ -55,7 +56,7 @@ describe('prepararCofre', () => {
     const resultado = prepararCofre(cofre)
 
     expect(resultado.criados).toEqual(['Lembretes.md'])
-    expect(resultado.jaExistiam).toHaveLength(3)
+    expect(resultado.jaExistiam).toHaveLength(4)
   })
 
   it('não mexe em outros arquivos do cofre', () => {

@@ -33,7 +33,7 @@
     <p class="o-context">Orbi</p>
     <h1 class="o-title" id="removida-titulo">Esta tarefa não está mais no cofre.</h1>
     <p class="o-body" id="removida-corpo">
-      "{tarefa.titulo}" foi apagada ou movida para fora de Orbi/Tarefas. Se restaurar, a tarefa
+      "{tarefa.titulo}" foi apagada ou movida para fora das pastas do Orbi. Se restaurar, a tarefa
       volta com prioridade, prazo e status, mas sem as anotações.
     </p>
     {#if erro}

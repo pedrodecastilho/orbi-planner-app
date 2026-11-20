@@ -6,13 +6,12 @@
 // Prioridade, prazo e adiamento mexem só na linha do campo (ver campos.ts).
 
 import { existsSync, renameSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Prioridade, ResultadoDaEdicao, ResultadoDoAdiamento } from '../../shared/tipos'
 import { nomeDeArquivoSeguro } from './captura'
 import { definirCamposNoTexto } from './campos'
-import { NOME_DA_PASTA } from './estrutura'
-import { atualizarNota, nomeDeNotaValido } from './status'
-import { PASTA_DE_TAREFAS, lerTarefaDoTexto } from './tarefas'
+import { arquivoNaPasta, caminhoCompleto, ehDeRotina, nomeDeNotaValido } from './caminhos'
+import { atualizarNota } from './status'
+import { lerTarefaDoTexto } from './tarefas'
 
 export interface Edicao {
   titulo: string
@@ -29,14 +28,10 @@ export function dataValida(texto: unknown): texto is string {
   return data.getFullYear() === ano && data.getMonth() === mes - 1 && data.getDate() === dia
 }
 
-function pastaDeTarefas(pastaDoCofre: string): string {
-  return join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
-}
-
 /** Caminho completo da nota, se o nome for válido e ela existir; senão null. */
 export function caminhoDaNota(pastaDoCofre: string, arquivo: unknown): string | null {
   if (!nomeDeNotaValido(arquivo)) return null
-  const caminho = join(pastaDeTarefas(pastaDoCofre), arquivo)
+  const caminho = caminhoCompleto(pastaDoCofre, arquivo)
   return existsSync(caminho) ? caminho : null
 }
 
@@ -53,14 +48,14 @@ export function editarTarefa(
   const nome = nomeDeArquivoSeguro(edicao.titulo)
   if (nome === null) return { ok: false, erro: 'O título não pode ficar vazio.' }
 
-  const novoArquivo = `${nome}.md`
+  // A nota continua na pasta em que está (Tarefas/ ou Rotinas/); só o nome muda.
+  const novoArquivo = arquivoNaPasta(`${nome}.md`, ehDeRotina(arquivo))
   const mudouODoNome = novoArquivo !== arquivo
-  const pasta = pastaDeTarefas(pastaDoCofre)
   // Só trocar maiúsculas por minúsculas ("a.md" para "A.md") não é conflito: é o mesmo arquivo.
   if (
     mudouODoNome &&
     novoArquivo.toLowerCase() !== arquivo.toLowerCase() &&
-    existsSync(join(pasta, novoArquivo))
+    existsSync(caminhoCompleto(pastaDoCofre, novoArquivo))
   ) {
     return { ok: false, erro: 'Já existe uma tarefa com esse título.' }
   }
@@ -85,7 +80,7 @@ export function editarTarefa(
 
   if (mudouODoNome) {
     try {
-      renameSync(join(pasta, arquivo), join(pasta, novoArquivo))
+      renameSync(caminhoCompleto(pastaDoCofre, arquivo), caminhoCompleto(pastaDoCofre, novoArquivo))
     } catch {
       return { ok: false, erro: 'Salvei as alterações, mas não consegui renomear a tarefa.' }
     }

@@ -14,9 +14,12 @@ export const NOME_DA_PASTA = 'Orbi'
 
 const ROTINA = `# Rotina
 
-Os itens daqui entram na frente da fila na primeira abertura do dia. Um por linha.
+Os itens daqui entram na frente da fila nos dias em que valem. Um por linha.
+Os títulos dizem a frequência: "Diária", "Semanal · sexta" (ou "segunda e quarta", "dias úteis")
+e "Mensal · dia 1" (ou "último dia"). Itens sem título contam como diários.
 
 <!-- Exemplos. Edite ou apague. -->
+## Diária
 - [ ] Ler e-mails da manhã
 - [ ] Revisar a agenda do dia
 `
@@ -47,7 +50,7 @@ const ARQUIVOS: Array<[nome: string, texto: string]> = [
   ['Configuracoes.md', CONFIGURACOES]
 ]
 
-const PASTAS = ['Tarefas']
+const PASTAS = ['Tarefas', 'Rotinas']
 
 /** Cria Orbi/ (com Rotina.md, Lembretes.md, Configuracoes.md e Tarefas/) dentro do cofre. */
 export function prepararCofre(pastaDoCofre: string): ResultadoDaPreparacao {
