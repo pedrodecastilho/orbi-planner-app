@@ -31,7 +31,14 @@ export function descreverPrazo(prazo: string | null, agora: Date): EtiquetaDePra
   return { texto: `Prazo: ${dia}/${mes}`, vencido }
 }
 
-/** Linha de contexto: o projeto da tarefa, ou só "Agora". (A caixa alta vem do estilo.) */
-export function linhaDeContexto(tarefa: Tarefa): string {
+/**
+ * Linha de contexto: "Rotina · 2 de 4" para um item da rotina do dia; senão o projeto da tarefa,
+ * ou só "Agora". (A caixa alta vem do estilo.)
+ */
+export function linhaDeContexto(
+  tarefa: Tarefa,
+  rotina: { posicao: number; total: number } | null = null
+): string {
+  if (rotina) return `Rotina · ${rotina.posicao} de ${rotina.total}`
   return tarefa.projeto ? `Agora · ${tarefa.projeto}` : 'Agora'
 }

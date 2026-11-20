@@ -100,15 +100,28 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
       prazo: lerPrazo(campos['prazo']),
       projeto: lerProjeto(campos['projeto']),
       pomodoros: Number.isInteger(pomodoros) && pomodoros > 0 ? pomodoros : 0,
-      adiadaAte: lerPrazo(campos['adiada_ate'])
+      adiadaAte: lerPrazo(campos['adiada_ate']),
+      rotina: lerRotinaDaNota(campos)
     }
+  }
+}
+
+/** Os campos `rotina`, `rotina_data` e `rotina_ordem` marcam a nota como item da rotina do dia. */
+function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
+  const item = typeof campos['rotina'] === 'string' ? campos['rotina'].trim() : ''
+  if (item === '') return null
+  const ordem = Number(campos['rotina_ordem'])
+  return {
+    item,
+    data: lerPrazo(campos['rotina_data']),
+    ordem: Number.isInteger(ordem) && ordem >= 0 ? ordem : null
   }
 }
 
 const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 }
 
 /**
- * Ordem da fila: as que já estão `fazendo` primeiro; depois prioridade (alta antes);
+ * Ordem da fila: primeiro a rotina do dia (na ordem do Rotina.md); depois as que já estão `fazendo`; depois prioridade (alta antes);
  * depois o prazo mais próximo (sem prazo vai por último); empate pelo título.
  * Tarefas sem prioridade contam como média.
  */
@@ -116,6 +129,12 @@ export function ordenarFila(tarefas: Tarefa[]): Tarefa[] {
   return tarefas
     .filter((t) => t.status !== 'concluida')
     .sort((a, b) => {
+      // A rotina do dia vem na frente, na ordem do Rotina.md.
+      if ((a.rotina !== null) !== (b.rotina !== null)) return a.rotina !== null ? -1 : 1
+      if (a.rotina && b.rotina) {
+        const ordem = (a.rotina.ordem ?? Infinity) - (b.rotina.ordem ?? Infinity)
+        if (ordem !== 0 && !Number.isNaN(ordem)) return ordem
+      }
       const fazendo = Number(b.status === 'fazendo') - Number(a.status === 'fazendo')
       if (fazendo !== 0) return fazendo
       const prioridade =
@@ -191,6 +210,18 @@ export function descobrirMudanca(todas: Tarefa[], antes: Tarefa): Mudanca | null
   return mudou ? { tipo: 'alterada', tarefa: agora } : null
 }
 
+/** "2 de 4": quantos itens da rotina de hoje já foram concluídos, mais o que está em foco. */
+function posicaoNaRotina(
+  tarefas: Tarefa[],
+  atual: Tarefa | null,
+  hoje: string
+): FilaDeFoco['rotina'] {
+  if (!atual?.rotina || atual.rotina.data !== hoje) return null
+  const doDia = tarefas.filter((t) => t.rotina !== null && t.rotina.data === hoje)
+  const feitas = doDia.filter((t) => t.status === 'concluida').length
+  return { posicao: Math.min(feitas + 1, doDia.length), total: doDia.length }
+}
+
 function ehPasta(caminho: string): boolean {
   try {
     return statSync(caminho).isDirectory()
@@ -205,6 +236,7 @@ function filaSemCofre(pastaDoCofre: string): FilaDeFoco {
     cofreAcessivel: false,
     cofre: pastaDoCofre,
     mudanca: null,
+    rotina: null,
     atual: null,
     proxima: null,
     naFila: 0,
@@ -238,6 +270,7 @@ export function montarFilaDeFoco(
     cofreAcessivel: true,
     cofre: pastaDoCofre,
     mudanca: acompanhando ? descobrirMudanca(tarefas, acompanhando) : null,
+    rotina: posicaoNaRotina(tarefas, fila[0] ?? null, hoje),
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,
     naFila: fila.length,

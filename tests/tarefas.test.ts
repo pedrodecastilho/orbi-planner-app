@@ -26,6 +26,7 @@ function tarefa(parcial: Partial<Tarefa> & { titulo: string }): Tarefa {
     projeto: null,
     pomodoros: 0,
     adiadaAte: null,
+    rotina: null,
     ...parcial
   }
 }
@@ -103,7 +104,8 @@ Anotações livres.
         prazo: '2026-11-18',
         projeto: 'AMS Cliente X',
         pomodoros: 2,
-        adiadaAte: null
+        adiadaAte: null,
+        rotina: null
       }
     })
   })
@@ -125,7 +127,8 @@ Anotações livres.
         prazo: null,
         projeto: null,
         pomodoros: 0,
-        adiadaAte: null
+        adiadaAte: null,
+        rotina: null
       }
     })
   })
@@ -239,6 +242,7 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
       cofreAcessivel: true,
       cofre,
       mudanca: null,
+      rotina: null,
       atual: null,
       proxima: null,
       naFila: 0,

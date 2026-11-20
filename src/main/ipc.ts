@@ -31,6 +31,7 @@ import { ehTarefa, restaurarTarefa } from './cofre/restauro'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from './cofre/edicao'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from './cofre/captura'
 import { dataComTracos } from './cofre/datas'
+import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
 // sugere uma pasta de teste. Para usar outra pasta de teste, defina ORBI_COFRE.
@@ -83,25 +84,30 @@ export function registrarPedidos(): void {
   })
 
   // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).
-  ipcMain.handle('ler-fila', (_evento, puladas: unknown, acompanhando: unknown): FilaDeFoco => {
-    const cofre = lerCofreEscolhido(app.getPath('userData'))
-    if (!cofre) {
-      return {
-        cofreAcessivel: false,
-        cofre: null,
-        mudanca: null,
-        atual: null,
-        proxima: null,
-        naFila: 0,
-        adiadas: 0,
-        total: 0,
-        ignoradas: 0
+  ipcMain.handle(
+    'ler-fila',
+    async (_evento, puladas: unknown, acompanhando: unknown): Promise<FilaDeFoco> => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) {
+        return {
+          cofreAcessivel: false,
+          cofre: null,
+          mudanca: null,
+          rotina: null,
+          atual: null,
+          proxima: null,
+          naFila: 0,
+          adiadas: 0,
+          total: 0,
+          ignoradas: 0
+        }
       }
+      await prepararARotinaDeHoje(cofre)
+      const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
+      const antes = ehTarefa(acompanhando) ? acompanhando : null
+      return montarFilaDeFoco(cofre, lista, undefined, antes)
     }
-    const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
-    const antes = ehTarefa(acompanhando) ? acompanhando : null
-    return montarFilaDeFoco(cofre, lista, undefined, antes)
-  })
+  )
 
   // "Restaurar a tarefa": recria a nota apagada, só com os campos (o texto das anotações não volta).
   ipcMain.handle('restaurar-tarefa', (_evento, tarefa: unknown): ResultadoSimples => {
@@ -222,6 +228,24 @@ async function mudarStatus(arquivo: unknown, status: unknown): Promise<Resultado
   if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
   await executarBackup(false)
   return mudarStatusDaTarefa(cofre, arquivo, status as StatusTarefa)
+}
+
+// Na primeira abertura do dia (ou quando a data vira com o Orbi aberto), os itens do Rotina.md viram
+// tarefas. Antes da primeira gravação, garante o backup do dia. Pedidos juntos esperam o mesmo trabalho.
+let preparandoARotina: Promise<void> | null = null
+
+function prepararARotinaDeHoje(cofre: string): Promise<void> {
+  if (preparandoARotina) return preparandoARotina
+  preparandoARotina = (async (): Promise<void> => {
+    if (!rotinaPrecisaDeTrabalho(cofre)) return
+    await executarBackup(false)
+    prepararRotinaDoDia(cofre)
+  })()
+    .catch(() => undefined)
+    .finally(() => {
+      preparandoARotina = null
+    })
+  return preparandoARotina
 }
 
 function dataDoPrazo(prazo: 'hoje' | 'amanha', agora: Date): string {

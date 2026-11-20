@@ -18,6 +18,7 @@ function tarefa(parcial: Partial<Tarefa> & { arquivo: string }): Tarefa {
     projeto: null,
     pomodoros: 0,
     adiadaAte: null,
+    rotina: null,
     ...parcial
   }
 }
