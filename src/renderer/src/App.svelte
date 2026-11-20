@@ -5,6 +5,7 @@
   import PrimeiroUso from './telas/PrimeiroUso.svelte'
   import TudoPronto from './telas/TudoPronto.svelte'
   import Foco from './telas/Foco.svelte'
+  import { tocarSom } from './som'
 
   type Tela = 'carregando' | 'primeiro-uso' | 'tudo-pronto' | 'foco'
 
@@ -12,9 +13,14 @@
   let estado = $state<EstadoInicial | null>(null)
   let preparacao = $state<ResultadoDaPreparacao | null>(null)
 
-  onMount(async () => {
-    estado = await window.api.estadoInicial()
-    tela = estado.cofre ? 'foco' : 'primeiro-uso'
+  onMount(() => {
+    // O processo principal pede os sons do Pomodoro; tocam em qualquer tela.
+    const pararSom = window.api.aoTocarSom((nome) => tocarSom(nome))
+    void window.api.estadoInicial().then((inicial) => {
+      estado = inicial
+      tela = inicial.cofre ? 'foco' : 'primeiro-uso'
+    })
+    return pararSom
   })
 
   // Chamado pela tela "Não encontrei o cofre": volta à pergunta da pasta.

@@ -20,7 +20,7 @@ const VALIDADE_DA_CONFIGURACAO_MS = 3000
 export interface OpcoesDoRelogio {
   lerConfiguracao: () => ConfiguracaoDoPomodoro
   aoMudar: (estado: EstadoDoRelogio) => void
-  aoAcontecer: (evento: EventoDoRelogio) => void
+  aoAcontecer: (evento: EventoDoRelogio, estado: EstadoDoRelogio) => void
   /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
   agora?: () => number
 }
@@ -86,7 +86,7 @@ export class Relogio {
     const config = this.configuracao(agora)
     const { estado, evento } = avancar(atualizarConfiguracao(this.estado, config), config, agora)
     this.mudar(estado)
-    if (evento) this.opcoes.aoAcontecer(evento)
+    if (evento) this.opcoes.aoAcontecer(evento, estado)
   }
 
   /** Um pedido da tela: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco". */

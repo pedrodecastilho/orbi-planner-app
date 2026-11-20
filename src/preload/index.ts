@@ -43,6 +43,14 @@ const api = {
     ipcRenderer.on('relogio-mudou', ouvinte)
     return () => ipcRenderer.removeListener('relogio-mudou', ouvinte)
   },
+  informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
+    ipcRenderer.invoke('tarefa-em-foco', tarefa),
+  /** O processo principal pede um som (fim do foco, fim da pausa). Devolve uma função que desfaz o aviso. */
+  aoTocarSom: (quandoTocar: (nome: string) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, nome: string): void => quandoTocar(nome)
+    ipcRenderer.on('tocar-som', ouvinte)
+    return () => ipcRenderer.removeListener('tocar-som', ouvinte)
+  },
   mudarStatus: (arquivo: string, status: StatusTarefa): Promise<ResultadoDeStatus> =>
     ipcRenderer.invoke('mudar-status', arquivo, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
