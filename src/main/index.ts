@@ -27,7 +27,9 @@ function criarJanela(): void {
       // A tela roda isolada do Node.js: só enxerga o que a ponte (preload) expõe.
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      // Os sons do Pomodoro tocam sem você ter clicado em nada (é o relógio que pede).
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
@@ -50,7 +52,8 @@ function criarJanela(): void {
 
 app.whenReady().then(() => {
   // Identificador do app no Windows (notificações e atalhos dependem dele).
-  app.setAppUserModelId('com.orbi.app')
+  // Em desenvolvimento o Windows só mostra notificações de um app sem instalar com este identificador.
+  app.setAppUserModelId(is.dev ? process.execPath : 'com.orbi.app')
 
   // Em desenvolvimento, F12 abre as ferramentas do navegador.
   app.on('browser-window-created', (_evento, janela) => {

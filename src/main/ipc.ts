@@ -1,7 +1,7 @@
 // Os "pedidos" que a tela pode fazer ao processo principal. Cada um tem um nome (canal);
 // a ponte (src/preload) expõe só estes e nada mais.
 
-import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, Notification, app, dialog, ipcMain, shell } from 'electron'
 import { statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { is } from '@electron-toolkit/utils'
@@ -34,6 +34,10 @@ import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from './cofre/captura'
 import { dataComTracos } from './cofre/datas'
 import { lerConfiguracaoDoCofre } from './pomodoro/configuracao'
 import { Relogio } from './pomodoro/relogio'
+import { descreverAviso, type Aviso } from './pomodoro/avisos'
+import { naoPerturbarLigado } from './sistema/naoPerturbar'
+import { somarPomodoro } from './cofre/pomodoros'
+import { nomeDeNotaValido } from './cofre/caminhos'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
 
 // Durante o desenvolvimento (npm run dev) o Orbi NÃO sugere o seu cofre real do Obsidian:
@@ -281,6 +285,40 @@ function executarBackup(forcar: boolean): Promise<ResultadoDoBackup> {
 
 // O relógio do Pomodoro vive aqui (no processo principal) para continuar certo com a janela escondida.
 // A tela só mostra o estado e pede: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco".
+// A tarefa que a tela mostra em foco: é nela que o Orbi soma o pomodoro no fim do ciclo.
+let tarefaEmFoco: { arquivo: string; titulo: string } | null = null
+
+function mostrarAJanela(): void {
+  const janela = BrowserWindow.getAllWindows()[0]
+  if (!janela || janela.isDestroyed()) return
+  if (janela.isMinimized()) janela.restore()
+  janela.show()
+  janela.focus()
+}
+
+// Notificação do Windows SEM o som do Windows (`silent`) e, em seguida, o som do Orbi, que a tela
+// toca. Com o "Não perturbe" ligado não há som (o visual continua; o Windows decide se mostra).
+async function avisarDoFimDaFase(aviso: Aviso): Promise<void> {
+  if (Notification.isSupported()) {
+    const notificacao = new Notification({ title: aviso.titulo, body: aviso.texto, silent: true })
+    notificacao.on('click', mostrarAJanela)
+    notificacao.on('failed', (_evento, erro) => console.error('[orbi] notificação falhou:', erro))
+    notificacao.show()
+    console.log(`[orbi] notificação: ${aviso.titulo}`)
+  }
+  if (await naoPerturbarLigado()) return
+  for (const janela of BrowserWindow.getAllWindows()) {
+    if (!janela.isDestroyed()) janela.webContents.send('tocar-som', aviso.som)
+  }
+}
+
+async function contarPomodoro(arquivo: string): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  await executarBackup(false)
+  somarPomodoro(cofre, arquivo)
+}
+
 function registrarORelogio(): void {
   const relogio = new Relogio({
     lerConfiguracao: () => lerConfiguracaoDoCofre(lerCofreEscolhido(app.getPath('userData'))),
@@ -289,12 +327,24 @@ function registrarORelogio(): void {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
       }
     },
-    aoAcontecer: () => {
-      // Sons e notificações chegam na próxima etapa.
+    aoAcontecer: (evento, estado) => {
+      const aviso = descreverAviso(evento, estado.minutosDaFase, tarefaEmFoco?.titulo ?? null)
+      void avisarDoFimDaFase(aviso)
+      // No fim de cada ciclo de foco (não da pausa), soma 1 pomodoro na tarefa que estava em foco.
+      if (evento.tipo === 'fim-do-ciclo' && tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
     }
   })
   relogio.iniciar()
   app.on('before-quit', () => relogio.parar())
+
+  // A tela avisa qual tarefa está em foco (ou null se não há nenhuma).
+  ipcMain.handle('tarefa-em-foco', (_evento, tarefa: unknown): void => {
+    const t = tarefa as { arquivo?: unknown; titulo?: unknown } | null
+    tarefaEmFoco =
+      t && nomeDeNotaValido(t.arquivo) && typeof t.titulo === 'string'
+        ? { arquivo: t.arquivo, titulo: t.titulo }
+        : null
+  })
 
   ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
 

@@ -295,6 +295,15 @@
     fazendo ? 'Fazendo backup…' : erro ? erro : descreverBackup(ultimo, new Date())
   )
 
+  // O processo principal precisa saber qual tarefa está em foco: é nela que o pomodoro é somado.
+  const arquivoEmFoco = $derived(fila?.atual?.arquivo ?? null)
+  const tituloEmFoco = $derived(fila?.atual?.titulo ?? null)
+  $effect(() => {
+    void window.api.informarTarefaEmFoco(
+      arquivoEmFoco && tituloEmFoco ? { arquivo: arquivoEmFoco, titulo: tituloEmFoco } : null
+    )
+  })
+
   // Ao aparecer uma tarefa nova em foco, o teclado já fica em "Concluir".
   let botaoConcluir = $state<HTMLButtonElement>()
   const chaveDaTarefa = $derived(fila?.atual?.arquivo ?? null)
