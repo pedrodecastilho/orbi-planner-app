@@ -331,8 +331,8 @@
       {#if fila && fila.ignoradas > 0}
         <p class="o-body leitura">
           {fila.ignoradas === 1
-            ? '1 nota em Tarefas não pôde ser lida.'
-            : `${fila.ignoradas} notas em Tarefas não puderam ser lidas.`}
+            ? '1 nota do Orbi não pôde ser lida.'
+            : `${fila.ignoradas} notas do Orbi não puderam ser lidas.`}
         </p>
       {/if}
     </div>

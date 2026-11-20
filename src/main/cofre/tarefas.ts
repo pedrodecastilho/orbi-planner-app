@@ -19,12 +19,13 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import type { FilaDeFoco, Mudanca, Prioridade, StatusTarefa, Tarefa } from '../../shared/tipos'
 import { dataComTracos } from './datas'
-import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
+import { PASTA_DE_TAREFAS, arquivoNaPasta, nomeSimples, pastaDasNotas } from './caminhos'
+import { cofreEstaPronto } from './estrutura'
 
-export const PASTA_DE_TAREFAS = 'Tarefas'
+export { PASTA_DE_TAREFAS }
 
 /** Minúsculas e sem acento, para aceitar "Média", "media" e "MEDIA" do mesmo jeito. */
-function simplificar(valor: unknown): string {
+export function simplificar(valor: unknown): string {
   return String(valor ?? '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -93,7 +94,7 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
   return {
     tarefa: {
       id: typeof campos['id'] === 'string' && campos['id'] !== '' ? campos['id'] : null,
-      titulo: arquivo.replace(/\.md$/i, ''),
+      titulo: nomeSimples(arquivo).replace(/\.md$/i, ''),
       arquivo,
       status: lerStatus(campos['status']),
       prioridade: lerPrioridade(campos['prioridade']),
@@ -164,18 +165,15 @@ export function aplicarPuladas(fila: Tarefa[], puladas: string[]): Tarefa[] {
   return [...normais, ...noFim]
 }
 
-/** Lê todas as notas de Orbi/Tarefas/ (só o nível de cima). Nota ilegível é contada, não derruba o resto. */
-export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas: number } {
-  const pasta = join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
-  if (!existsSync(pasta)) return { tarefas: [], ignoradas: 0 }
-
-  const tarefas: Tarefa[] = []
+/** Lê as notas de uma pasta (só o nível de cima), somando em `tarefas`. Nota ilegível é contada. */
+function lerPasta(pasta: string, deRotina: boolean, tarefas: Tarefa[]): number {
+  if (!existsSync(pasta)) return 0
   let ignoradas = 0
   for (const entrada of readdirSync(pasta, { withFileTypes: true })) {
     if (!entrada.isFile() || !entrada.name.toLowerCase().endsWith('.md')) continue
     try {
       const resultado = lerTarefaDoTexto(
-        entrada.name,
+        arquivoNaPasta(entrada.name, deRotina),
         readFileSync(join(pasta, entrada.name), 'utf8')
       )
       if ('tarefa' in resultado) tarefas.push(resultado.tarefa)
@@ -184,6 +182,18 @@ export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas
       ignoradas++
     }
   }
+  return ignoradas
+}
+
+/**
+ * Lê todas as notas de Orbi/Tarefas/ e de Orbi/Rotinas/ (só o nível de cima de cada uma).
+ * Nota ilegível é contada, não derruba o resto.
+ */
+export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas: number } {
+  const tarefas: Tarefa[] = []
+  const ignoradas =
+    lerPasta(pastaDasNotas(pastaDoCofre, false), false, tarefas) +
+    lerPasta(pastaDasNotas(pastaDoCofre, true), true, tarefas)
   return { tarefas, ignoradas }
 }
 
@@ -259,7 +269,9 @@ export function montarFilaDeFoco(
 ): FilaDeFoco {
   if (!ehPasta(pastaDoCofre) || !cofreEstaPronto(pastaDoCofre)) return filaSemCofre(pastaDoCofre)
 
-  const { tarefas, ignoradas } = lerTarefas(pastaDoCofre)
+  const { tarefas: lidas, ignoradas } = lerTarefas(pastaDoCofre)
+  // Nota de rotina que não vale hoje (por exemplo, a rotina de sexta numa terça) não entra na fila.
+  const tarefas = lidas.filter((t) => !t.rotina || t.rotina.data === hoje)
   // Tarefa "deixada para amanhã" fica fora da fila até a data chegar.
   const adiadas = tarefas.filter(
     (t) => t.status !== 'concluida' && t.adiadaAte !== null && t.adiadaAte > hoje
@@ -269,7 +281,7 @@ export function montarFilaDeFoco(
   return {
     cofreAcessivel: true,
     cofre: pastaDoCofre,
-    mudanca: acompanhando ? descobrirMudanca(tarefas, acompanhando) : null,
+    mudanca: acompanhando ? descobrirMudanca(lidas, acompanhando) : null,
     rotina: posicaoNaRotina(tarefas, fila[0] ?? null, hoje),
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,

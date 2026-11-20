@@ -5,12 +5,12 @@
 // o frontmatter inteiro: trocamos só a linha `status:` (e, se faltar, acrescentamos `id:`).
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
 import type { ResultadoDeStatus, StatusTarefa } from '../../shared/tipos'
 import { proximoId } from './captura'
 import { definirCamposNoTexto } from './campos'
-import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
-import { PASTA_DE_TAREFAS, lerStatus, lerTarefas } from './tarefas'
+import { caminhoCompleto, nomeDeNotaValido } from './caminhos'
+import { cofreEstaPronto } from './estrutura'
+import { lerStatus, lerTarefas } from './tarefas'
 
 export interface TextoAlterado {
   texto: string
@@ -33,16 +33,7 @@ export function alterarStatusNoTexto(
   return { texto: novo, statusAnterior: anterior === null ? 'pendente' : lerStatus(anterior) }
 }
 
-/** O nome vem da tela ("de fora"): só aceitamos um nome de arquivo .md simples, sem pastas. */
-export function nomeDeNotaValido(arquivo: unknown): arquivo is string {
-  return (
-    typeof arquivo === 'string' &&
-    arquivo.length > 0 &&
-    arquivo === basename(arquivo) &&
-    arquivo.toLowerCase().endsWith('.md') &&
-    !arquivo.includes('..')
-  )
-}
+export { nomeDeNotaValido }
 
 export type ResultadoDaNota<T> = { ok: true; valor: T } | { ok: false; erro: string }
 
@@ -61,7 +52,7 @@ export function atualizarNota<T>(
   if (!cofreEstaPronto(pastaDoCofre))
     return { ok: false, erro: 'Não encontrei a pasta Orbi no cofre.' }
 
-  const caminho = join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS, arquivo)
+  const caminho = caminhoCompleto(pastaDoCofre, arquivo)
 
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     if (!existsSync(caminho)) return { ok: false, erro: 'Esta tarefa não está mais no cofre.' }

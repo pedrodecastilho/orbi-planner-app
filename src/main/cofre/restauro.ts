@@ -6,12 +6,10 @@
 // Nunca sobrescreve: se já existe uma nota com esse nome, nada é gravado.
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Tarefa } from '../../shared/tipos'
-import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
+import { caminhoCompleto, ehDeRotina, nomeDeNotaValido, pastaDasNotas } from './caminhos'
+import { cofreEstaPronto } from './estrutura'
 import { dataValida } from './edicao'
-import { nomeDeNotaValido } from './status'
-import { PASTA_DE_TAREFAS } from './tarefas'
 
 const STATUS = ['pendente', 'fazendo', 'concluida']
 const PRIORIDADES = ['alta', 'media', 'baixa']
@@ -59,9 +57,8 @@ export function restaurarTarefa(pastaDoCofre: string, tarefa: Tarefa): Resultado
   if (!cofreEstaPronto(pastaDoCofre)) {
     return { ok: false, erro: 'Não encontrei a pasta Orbi no cofre.' }
   }
-  const pasta = join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
-  mkdirSync(pasta, { recursive: true })
-  const caminho = join(pasta, tarefa.arquivo)
+  mkdirSync(pastaDasNotas(pastaDoCofre, ehDeRotina(tarefa.arquivo)), { recursive: true })
+  const caminho = caminhoCompleto(pastaDoCofre, tarefa.arquivo)
   if (existsSync(caminho)) return { ok: false, erro: 'Já existe uma nota com esse nome.' }
   try {
     // 'wx' falha se o arquivo existir: segunda proteção contra sobrescrever.
