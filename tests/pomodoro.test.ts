@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { EstadoDoRelogio } from '../src/shared/relogio'
+import {
+  CONFIGURACAO_PADRAO,
+  alternar,
+  atualizarConfiguracao,
+  avancar,
+  novoRelogio,
+  progresso,
+  restanteAgora,
+  voltarAoFoco,
+  type ConfiguracaoDoPomodoro,
+  type EventoDoRelogio
+} from '../src/main/pomodoro/motor'
+import { Relogio } from '../src/main/pomodoro/relogio'
+import { lerConfiguracaoDoCofre, lerConfiguracaoDoTexto } from '../src/main/pomodoro/configuracao'
+
+const MIN = 60_000
+const config: ConfiguracaoDoPomodoro = {
+  focoMin: 25,
+  pausaMin: 5,
+  pausaLongaMin: 15,
+  voltasAtePausaLonga: 4
+}
+const T0 = 1_000_000_000_000
+
+describe('motor: começo', () => {
+  it('começa parado, com o foco inteiro pela frente', () => {
+    const e = novoRelogio(config)
+    expect(e).toMatchObject({ fase: 'parado', ciclo: 1, correndo: false, restanteMs: 25 * MIN })
+    expect(progresso(e, T0)).toBe(0)
+  })
+
+  it('alternar em "parado" começa o foco', () => {
+    const e = alternar(novoRelogio(config), config, T0)
+    expect(e).toMatchObject({ fase: 'foco', ciclo: 1, correndo: true, fimEm: T0 + 25 * MIN })
+  })
+
+  it('mudar a configuração com o relógio parado atualiza o tempo mostrado', () => {
+    const e = atualizarConfiguracao(novoRelogio(config), { ...config, focoMin: 50 })
+    expect(e.restanteMs).toBe(50 * MIN)
+  })
+})
+
+describe('motor: foco, pausar e retomar', () => {
+  it('o tempo que falta e o anel andam com o relógio', () => {
+    const e = alternar(novoRelogio(config), config, T0)
+    expect(restanteAgora(e, T0 + 10 * MIN)).toBe(15 * MIN)
+    expect(progresso(e, T0 + 10 * MIN)).toBeCloseTo(0.4)
+  })
+
+  it('pausar guarda o que falta; retomar continua de onde parou', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    e = alternar(e, config, T0 + 10 * MIN) // pausa com 15 min restantes
+    expect(e).toMatchObject({ correndo: false, fimEm: null, restanteMs: 15 * MIN })
+    // 1 hora depois, nada mudou
+    expect(restanteAgora(e, T0 + 70 * MIN)).toBe(15 * MIN)
+    expect(avancar(e, config, T0 + 70 * MIN).evento).toBeNull()
+
+    e = alternar(e, config, T0 + 70 * MIN) // retoma
+    expect(e).toMatchObject({ correndo: true, fimEm: T0 + 85 * MIN })
+  })
+
+  it('durante a pausa o Espaço não faz nada', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    ;({ estado: e } = avancar(e, config, T0 + 25 * MIN))
+    expect(e.fase).toBe('pausa')
+    expect(alternar(e, config, T0 + 26 * MIN)).toBe(e)
+  })
+})
+
+describe('motor: fim do foco e da pausa', () => {
+  function ate(fase: EstadoDoRelogio['fase'], ciclo: number): { e: EstadoDoRelogio; t: number } {
+    // Anda o relógio, voltando ao foco logo depois de cada pausa, até a fase e o ciclo pedidos.
+    let e = alternar(novoRelogio(config), config, T0)
+    let t = T0
+    for (let i = 0; i < 40 && !(e.fase === fase && e.ciclo === ciclo); i++) {
+      t = e.fimEm ?? t
+      const r = avancar(e, config, t)
+      e = r.estado
+      if (e.fase === 'espera-volta' && !(fase === 'espera-volta' && e.ciclo === ciclo)) {
+        e = voltarAoFoco(e, config, t)
+      }
+    }
+    return { e, t }
+  }
+
+  it('no fim do foco a pausa começa sozinha e avisa', () => {
+    const e = alternar(novoRelogio(config), config, T0)
+    const r = avancar(e, config, T0 + 25 * MIN)
+    expect(r.evento).toEqual<EventoDoRelogio>({ tipo: 'fim-do-ciclo', ciclo: 1, pausaLonga: false })
+    expect(r.estado).toMatchObject({
+      fase: 'pausa',
+      ciclo: 1,
+      correndo: true,
+      fimEm: T0 + 30 * MIN,
+      minutosDaFase: 5
+    })
+  })
+
+  it('antes do fim nada acontece', () => {
+    const e = alternar(novoRelogio(config), config, T0)
+    expect(avancar(e, config, T0 + 25 * MIN - 1)).toEqual({ estado: e, evento: null })
+  })
+
+  it('no fim da pausa o relógio espera você voltar (não conta sozinho)', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    ;({ estado: e } = avancar(e, config, T0 + 25 * MIN))
+    const r = avancar(e, config, T0 + 30 * MIN)
+    expect(r.evento).toEqual<EventoDoRelogio>({ tipo: 'fim-da-pausa', pausaLonga: false })
+    expect(r.estado).toMatchObject({ fase: 'espera-volta', correndo: false, restanteMs: 0 })
+    expect(progresso(r.estado, T0 + 99 * MIN)).toBe(1)
+    // horas depois, continua esperando
+    expect(avancar(r.estado, config, T0 + 300 * MIN).evento).toBeNull()
+  })
+
+  it('voltar ao foco depois da espera começa o ciclo seguinte', () => {
+    const { e, t } = ate('espera-volta', 1)
+    const novo = voltarAoFoco(e, config, t + 5 * MIN)
+    expect(novo).toMatchObject({ fase: 'foco', ciclo: 2, correndo: true })
+  })
+
+  it('"Voltar ao foco agora" no meio da pausa a encurta', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    ;({ estado: e } = avancar(e, config, T0 + 25 * MIN))
+    const novo = voltarAoFoco(e, config, T0 + 27 * MIN)
+    expect(novo).toMatchObject({ fase: 'foco', ciclo: 2, correndo: true, fimEm: T0 + 52 * MIN })
+  })
+
+  it('depois do 4º ciclo a pausa é longa e avisa', () => {
+    const { e, t } = ate('foco', 4)
+    const r = avancar(e, config, t + 25 * MIN)
+    expect(r.evento).toEqual<EventoDoRelogio>({ tipo: 'fim-do-ciclo', ciclo: 4, pausaLonga: true })
+    expect(r.estado).toMatchObject({ fase: 'pausa-longa', minutosDaFase: 15 })
+  })
+
+  it('depois da pausa longa o ciclo volta a ser o 1', () => {
+    const { e, t } = ate('espera-volta', 4)
+    expect(voltarAoFoco(e, config, t)).toMatchObject({ fase: 'foco', ciclo: 1 })
+  })
+
+  it('o fim da pausa longa também avisa', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    // 4 ciclos
+    for (let ciclo = 1; ciclo <= 4; ciclo++) {
+      e = avancar(e, config, e.fimEm as number).estado // fim do foco: começa a pausa
+      if (ciclo < 4) {
+        const fimDaPausa = e.fimEm as number
+        e = voltarAoFoco(avancar(e, config, fimDaPausa).estado, config, fimDaPausa)
+      }
+    }
+    expect(e.fase).toBe('pausa-longa')
+    const r = avancar(e, config, e.fimEm as number)
+    expect(r.evento).toEqual<EventoDoRelogio>({ tipo: 'fim-da-pausa', pausaLonga: true })
+  })
+
+  it('"Voltar" não faz nada durante o foco nem parado', () => {
+    const parado = novoRelogio(config)
+    expect(voltarAoFoco(parado, config, T0)).toBe(parado)
+    const foco = alternar(parado, config, T0)
+    expect(voltarAoFoco(foco, config, T0)).toBe(foco)
+  })
+
+  it('um atraso grande (computador ocupado) não pula fases: cada passo muda uma fase', () => {
+    const e = alternar(novoRelogio(config), config, T0)
+    const r = avancar(e, config, T0 + 500 * MIN)
+    expect(r.estado.fase).toBe('pausa')
+  })
+})
+
+describe('Relogio (com relógio falso)', () => {
+  function criar(cfg = config): {
+    r: Relogio
+    avisos: EstadoDoRelogio[]
+    eventos: EventoDoRelogio[]
+    mover: (ms: number) => void
+  } {
+    let agora = T0
+    const avisos: EstadoDoRelogio[] = []
+    const eventos: EventoDoRelogio[] = []
+    const r = new Relogio({
+      lerConfiguracao: () => cfg,
+      aoMudar: (e) => avisos.push(e),
+      aoAcontecer: (ev) => eventos.push(ev),
+      agora: () => agora
+    })
+    return { r, avisos, eventos, mover: (ms) => (agora += ms) }
+  }
+
+  it('alternar começa o foco e avisa a tela', () => {
+    const { r, avisos } = criar()
+    r.agir('alternar')
+    expect(r.estadoAtual().fase).toBe('foco')
+    expect(avisos).toHaveLength(1)
+  })
+
+  it('andar sem nada novo não avisa a tela', () => {
+    const { r, avisos } = criar()
+    r.agir('alternar')
+    r.andar()
+    r.andar()
+    expect(avisos).toHaveLength(1)
+  })
+
+  it('percorre foco, pausa e espera, avisando só nas mudanças de fase', () => {
+    const { r, avisos, eventos, mover } = criar()
+    r.agir('alternar')
+    mover(25 * MIN)
+    r.andar()
+    expect(r.estadoAtual().fase).toBe('pausa')
+    mover(5 * MIN)
+    r.andar()
+    expect(r.estadoAtual().fase).toBe('espera-volta')
+    expect(eventos.map((e) => e.tipo)).toEqual(['fim-do-ciclo', 'fim-da-pausa'])
+    r.agir('voltar')
+    expect(r.estadoAtual()).toMatchObject({ fase: 'foco', ciclo: 2 })
+    expect(avisos.map((a) => a.fase)).toEqual(['foco', 'pausa', 'espera-volta', 'foco'])
+  })
+
+  it('"voltar" na espera é o único jeito de recomeçar', () => {
+    const { r, mover } = criar()
+    r.agir('alternar')
+    mover(25 * MIN)
+    r.andar()
+    mover(60 * MIN)
+    r.andar()
+    mover(600 * MIN)
+    r.andar()
+    expect(r.estadoAtual().fase).toBe('espera-volta')
+  })
+})
+
+describe('configuração do Pomodoro', () => {
+  it('lê os minutos de Configuracoes.md', () => {
+    expect(
+      lerConfiguracaoDoTexto(
+        [
+          '---',
+          'foco_minutos: 50',
+          'pausa_minutos: 10',
+          'pausa_longa_minutos: 30',
+          'voltas_ate_pausa_longa: 3',
+          '---',
+          ''
+        ].join('\n')
+      )
+    ).toEqual({ focoMin: 50, pausaMin: 10, pausaLongaMin: 30, voltasAtePausaLonga: 3 })
+  })
+
+  it('campo ausente, inválido ou fora dos limites vira o padrão', () => {
+    expect(lerConfiguracaoDoTexto('')).toEqual(CONFIGURACAO_PADRAO)
+    expect(
+      lerConfiguracaoDoTexto(
+        [
+          '---',
+          'foco_minutos: muito',
+          'pausa_minutos: -3',
+          'pausa_longa_minutos: 9999',
+          'voltas_ate_pausa_longa: 2.5',
+          '---'
+        ].join('\n')
+      )
+    ).toEqual(CONFIGURACAO_PADRAO)
+  })
+
+  it('frontmatter quebrado vira o padrão', () => {
+    expect(lerConfiguracaoDoTexto(['---', 'foco_minutos: [25', '---'].join('\n'))).toEqual(
+      CONFIGURACAO_PADRAO
+    )
+  })
+
+  it('valor parcial: só o que é válido muda', () => {
+    expect(lerConfiguracaoDoTexto(['---', 'foco_minutos: 1', '---'].join('\n'))).toEqual({
+      ...CONFIGURACAO_PADRAO,
+      focoMin: 1
+    })
+  })
+
+  it('lê do arquivo do cofre; sem cofre ou sem arquivo, o padrão', () => {
+    expect(lerConfiguracaoDoCofre(null)).toEqual(CONFIGURACAO_PADRAO)
+    const cofre = mkdtempSync(join(tmpdir(), 'orbi-config-'))
+    try {
+      expect(lerConfiguracaoDoCofre(cofre)).toEqual(CONFIGURACAO_PADRAO)
+      mkdirSync(join(cofre, 'Orbi'))
+      writeFileSync(
+        join(cofre, 'Orbi', 'Configuracoes.md'),
+        ['---', 'foco_minutos: 2', '---'].join('\n')
+      )
+      expect(lerConfiguracaoDoCofre(cofre).focoMin).toBe(2)
+    } finally {
+      rmSync(cofre, { recursive: true, force: true })
+    }
+  })
+})

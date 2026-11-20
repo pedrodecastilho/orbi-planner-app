@@ -1,0 +1,102 @@
+// O relógio do Pomodoro "de verdade": guarda o estado e o faz andar a cada meio segundo.
+// Não conhece o Electron: quem usa entrega o relógio do computador, a leitura da configuração e
+// o que fazer quando algo muda. Assim os testes usam um relógio falso.
+
+import type { AcaoDoRelogio, EstadoDoRelogio } from '../../shared/relogio'
+import {
+  alternar,
+  atualizarConfiguracao,
+  avancar,
+  novoRelogio,
+  voltarAoFoco,
+  type ConfiguracaoDoPomodoro,
+  type EventoDoRelogio
+} from './motor'
+
+const INTERVALO_DO_RELOGIO_MS = 500
+// A configuração fica em um arquivo: não precisamos lê-lo a cada meio segundo.
+const VALIDADE_DA_CONFIGURACAO_MS = 3000
+
+export interface OpcoesDoRelogio {
+  lerConfiguracao: () => ConfiguracaoDoPomodoro
+  aoMudar: (estado: EstadoDoRelogio) => void
+  aoAcontecer: (evento: EventoDoRelogio) => void
+  /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
+  agora?: () => number
+}
+
+function iguais(a: EstadoDoRelogio, b: EstadoDoRelogio): boolean {
+  return (
+    a.fase === b.fase &&
+    a.ciclo === b.ciclo &&
+    a.voltas === b.voltas &&
+    a.correndo === b.correndo &&
+    a.fimEm === b.fimEm &&
+    a.restanteMs === b.restanteMs &&
+    a.duracaoMs === b.duracaoMs &&
+    a.minutosDaFase === b.minutosDaFase
+  )
+}
+
+export class Relogio {
+  private estado: EstadoDoRelogio
+  private config: ConfiguracaoDoPomodoro
+  private configLidaEm = Number.NEGATIVE_INFINITY
+  private intervalo: ReturnType<typeof setInterval> | null = null
+  private readonly agora: () => number
+
+  constructor(private readonly opcoes: OpcoesDoRelogio) {
+    this.agora = opcoes.agora ?? Date.now
+    this.config = opcoes.lerConfiguracao()
+    this.estado = novoRelogio(this.config)
+  }
+
+  estadoAtual(): EstadoDoRelogio {
+    return this.estado
+  }
+
+  /** Começa a fazer o relógio andar. */
+  iniciar(): void {
+    if (this.intervalo) return
+    this.intervalo = setInterval(() => this.andar(), INTERVALO_DO_RELOGIO_MS)
+  }
+
+  parar(): void {
+    if (this.intervalo) clearInterval(this.intervalo)
+    this.intervalo = null
+  }
+
+  private configuracao(agora: number): ConfiguracaoDoPomodoro {
+    if (agora - this.configLidaEm >= VALIDADE_DA_CONFIGURACAO_MS) {
+      this.config = this.opcoes.lerConfiguracao()
+      this.configLidaEm = agora
+    }
+    return this.config
+  }
+
+  private mudar(novo: EstadoDoRelogio): void {
+    if (iguais(novo, this.estado)) return
+    this.estado = novo
+    this.opcoes.aoMudar(novo)
+  }
+
+  /** Um passo do relógio: atualiza a configuração se está parado e muda de fase se o tempo acabou. */
+  andar(): void {
+    const agora = this.agora()
+    const config = this.configuracao(agora)
+    const { estado, evento } = avancar(atualizarConfiguracao(this.estado, config), config, agora)
+    this.mudar(estado)
+    if (evento) this.opcoes.aoAcontecer(evento)
+  }
+
+  /** Um pedido da tela: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco". */
+  agir(acao: AcaoDoRelogio): void {
+    const agora = this.agora()
+    const config = this.configuracao(agora)
+    this.mudar(
+      acao === 'alternar'
+        ? alternar(this.estado, config, agora)
+        : voltarAoFoco(this.estado, config, agora)
+    )
+  }
+}

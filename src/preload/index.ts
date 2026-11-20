@@ -2,6 +2,7 @@
 // A tela não acessa o disco nem o Windows diretamente; só chama o que está aqui.
 
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
 import type {
   EstadoInicial,
   FilaDeFoco,
@@ -33,6 +34,15 @@ const api = {
     ipcRenderer.invoke('adiar-tarefa', arquivo, ate),
   abrirNoObsidian: (arquivo: string): Promise<ResultadoSimples> =>
     ipcRenderer.invoke('abrir-no-obsidian', arquivo),
+  lerRelogio: (): Promise<EstadoDoRelogio> => ipcRenderer.invoke('relogio-estado'),
+  agirNoRelogio: (acao: AcaoDoRelogio): Promise<EstadoDoRelogio> =>
+    ipcRenderer.invoke('relogio-agir', acao),
+  /** A tela é avisada quando o relógio muda de fase. Devolve uma função que desfaz o aviso. */
+  aoMudarORelogio: (quandoMudar: (estado: EstadoDoRelogio) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, estado: EstadoDoRelogio): void => quandoMudar(estado)
+    ipcRenderer.on('relogio-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('relogio-mudou', ouvinte)
+  },
   mudarStatus: (arquivo: string, status: StatusTarefa): Promise<ResultadoDeStatus> =>
     ipcRenderer.invoke('mudar-status', arquivo, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
