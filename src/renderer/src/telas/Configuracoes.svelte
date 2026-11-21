@@ -221,6 +221,35 @@
       </section>
 
       <section>
+        <h2 class="o-context">Janela</h2>
+        <div class="o-setting">
+          <span>Recolher ao sair da janela</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.recolherAoPerderOFoco}
+            aria-label="Recolher a janela para a barra compacta ao sair dela"
+            onclick={() =>
+              config && salvar({ recolherAoPerderOFoco: !config.recolherAoPerderOFoco })}
+          ></button>
+        </div>
+        <div class="o-setting">
+          <span>Iniciar com o Windows</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.iniciarComWindows}
+            aria-label="Iniciar o Orbi com o Windows"
+            onclick={() => config && salvar({ iniciarComWindows: !config.iniciarComWindows })}
+          ></button>
+        </div>
+        <p class="o-setting__value esquerda">
+          O X da janela esconde o Orbi na bandeja. Para fechar de vez, use Sair no menu da bandeja.
+          Iniciar com o Windows só vale no Orbi instalado.
+        </p>
+      </section>
+
+      <section>
         <h2 class="o-context">Backup</h2>
         <div class="o-setting">
           <span class="o-setting__value esquerda" class:erro={erroDoBackup !== null} role="status">

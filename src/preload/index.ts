@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
+import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
 import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
@@ -86,6 +87,21 @@ const api = {
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
+  lerCompacto: (): Promise<boolean> => ipcRenderer.invoke('compacto-ler'),
+  definirCompacto: (ligado: boolean): Promise<void> =>
+    ipcRenderer.invoke('compacto-definir', ligado),
+  /** A janela virou barra compacta ou voltou à cheia. Devolve uma função que desfaz o aviso. */
+  aoMudarOCompacto: (quandoMudar: (compacto: boolean) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, compacto: boolean): void => quandoMudar(compacto)
+    ipcRenderer.on('compacto-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('compacto-mudou', ouvinte)
+  },
+  /** Um comando do menu da bandeja. Devolve uma função que desfaz o aviso. */
+  aoReceberComando: (quandoChegar: (comando: ComandoDaBandeja) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, comando: ComandoDaBandeja): void => quandoChegar(comando)
+    ipcRenderer.on('comando-da-bandeja', ouvinte)
+    return () => ipcRenderer.removeListener('comando-da-bandeja', ouvinte)
+  },
   lerConfiguracoes: (): Promise<Configuracoes> => ipcRenderer.invoke('configuracoes-ler'),
   salvarConfiguracoes: (pedido: Partial<Configuracoes>): Promise<ResultadoDaConfiguracao> =>
     ipcRenderer.invoke('configuracoes-salvar', pedido),

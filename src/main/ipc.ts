@@ -42,6 +42,10 @@ import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { ControleDeFixos } from './lembretes/fixos'
 import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
 import { calcularResumo } from './cofre/resumo'
+import { criarBandeja } from './bandeja'
+import { definirCompacto, estaCompacto, mostrarAJanela } from './janela'
+import { aplicarInicioComWindows } from './sistema/inicio'
+import { restanteAgora } from '../shared/relogio'
 import { lerConfiguracoes, salvarConfiguracoes } from './cofre/configuracoes'
 import { minutosDaHora } from '../shared/configuracoes'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
@@ -73,6 +77,10 @@ function ehPasta(caminho: string): boolean {
 }
 
 export function registrarPedidos(): void {
+  // "Iniciar com o Windows" segue o que está nas Configurações (só vale no app instalado).
+  const cofreAtual = lerCofreEscolhido(app.getPath('userData'))
+  if (cofreAtual) aplicarInicioComWindows(lerConfiguracoes(cofreAtual).iniciarComWindows)
+
   registrarORelogio()
   registrarOsLembretesFixos()
 
@@ -247,7 +255,15 @@ export function registrarPedidos(): void {
   ipcMain.handle('configuracoes-salvar', (_evento, pedido: unknown): ResultadoDaConfiguracao => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
-    return salvarConfiguracoes(cofre, pedido)
+    const resultado = salvarConfiguracoes(cofre, pedido)
+    if (resultado.ok) aplicarInicioComWindows(resultado.configuracoes.iniciarComWindows)
+    return resultado
+  })
+
+  // Janela cheia ou barra compacta: quem decide é a tela; aqui só se muda o tamanho.
+  ipcMain.handle('compacto-ler', (): boolean => estaCompacto())
+  ipcMain.handle('compacto-definir', (_evento, ligado: unknown): void => {
+    if (typeof ligado === 'boolean') definirCompacto(ligado)
   })
 
   // "Silenciar por 1 hora": devolve até quando está silenciado (ms desde 1970) ou null.
@@ -360,20 +376,12 @@ function executarBackup(forcar: boolean): Promise<ResultadoDoBackup> {
 // A tarefa que a tela mostra em foco: é nela que o Orbi soma o pomodoro no fim do ciclo.
 let tarefaEmFoco: { arquivo: string; titulo: string } | null = null
 
-function mostrarAJanela(): void {
-  const janela = BrowserWindow.getAllWindows()[0]
-  if (!janela || janela.isDestroyed()) return
-  if (janela.isMinimized()) janela.restore()
-  janela.show()
-  janela.focus()
-}
-
 // Notificação do Windows SEM o som do Windows (`silent`) e, em seguida, o som do Orbi, que a tela
 // toca. Com o "Não perturbe" ligado não há som (o visual continua; o Windows decide se mostra).
 async function notificarETocar(aviso: Aviso): Promise<void> {
   if (Notification.isSupported()) {
     const notificacao = new Notification({ title: aviso.titulo, body: aviso.texto, silent: true })
-    notificacao.on('click', mostrarAJanela)
+    notificacao.on('click', () => mostrarAJanela())
     notificacao.on('failed', (_evento, erro) => console.error('[orbi] notificação falhou:', erro))
     notificacao.show()
     console.log(`[orbi] notificação: ${aviso.titulo}`)
@@ -467,6 +475,24 @@ function registrarORelogio(): void {
   ipcMain.handle('relogio-agir', (_evento, acao: unknown): EstadoDoRelogio => {
     if (acao === 'alternar' || acao === 'voltar') relogio.agir(acao)
     return relogio.estadoAtual()
+  })
+
+  // Ícone na bandeja: o menu mostra a tarefa de agora e o tempo, e o comando certo do relógio.
+  criarBandeja({
+    descricao: () => {
+      const e = relogio.estadoAtual()
+      const segundos = Math.ceil(restanteAgora(e, Date.now()) / 1000)
+      const tempo = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
+      return tarefaEmFoco ? `${tarefaEmFoco.titulo} · ${tempo}` : 'Nada em foco'
+    },
+    rotuloDoRelogio: () => {
+      const e = relogio.estadoAtual()
+      if (!tarefaEmFoco) return null
+      if (e.fase === 'parado') return 'Iniciar foco'
+      if (e.fase === 'foco') return e.correndo ? 'Pausar' : 'Retomar'
+      return null
+    },
+    alternarORelogio: () => relogio.agir('alternar')
   })
 }
 

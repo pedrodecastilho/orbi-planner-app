@@ -44,6 +44,8 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const hora = minutosDaHora(campos['hora_fim_do_dia'])
   const somConcluir = campos['som_concluir_tarefa']
   const somEncerrar = campos['som_encerrar_o_dia']
+  const iniciar = campos['iniciar_com_o_windows']
+  const recolher = campos['recolher_ao_perder_o_foco']
   return {
     ...pomodoro,
     fimDoDia: hora === null ? p.fimDoDia : horaDosMinutos(hora),
@@ -52,7 +54,9 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
         ? volume
         : p.volume,
     somConcluir: typeof somConcluir === 'boolean' ? somConcluir : p.somConcluir,
-    somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar
+    somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar,
+    iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
+    recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco
   }
 }
 
@@ -77,7 +81,9 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   fimDoDia: 'hora_fim_do_dia',
   volume: 'volume',
   somConcluir: 'som_concluir_tarefa',
-  somEncerrar: 'som_encerrar_o_dia'
+  somEncerrar: 'som_encerrar_o_dia',
+  iniciarComWindows: 'iniciar_com_o_windows',
+  recolherAoPerderOFoco: 'recolher_ao_perder_o_foco'
 }
 
 /** O texto de Configuracoes.md com os campos do pedido trocados. Não mexe em disco. */

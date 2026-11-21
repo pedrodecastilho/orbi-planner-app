@@ -13,6 +13,10 @@ export interface Configuracoes {
   somConcluir: boolean
   /** Som opcional ao encerrar o dia (desligado de fábrica). */
   somEncerrar: boolean
+  /** O Windows abre o Orbi ao ligar o computador, já recolhido (só no app instalado). */
+  iniciarComWindows: boolean
+  /** A janela encolhe para a barra compacta 1 s depois de perder o foco. */
+  recolherAoPerderOFoco: boolean
 }
 
 export const CONFIGURACOES_PADRAO: Configuracoes = {
@@ -23,7 +27,9 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   fimDoDia: '18:00',
   volume: 60,
   somConcluir: false,
-  somEncerrar: false
+  somEncerrar: false,
+  iniciarComWindows: false,
+  recolherAoPerderOFoco: true
 }
 
 export const LIMITE_DE_MINUTOS = 240
@@ -91,7 +97,12 @@ export function conferirPedido(
     }
     valor.volume = lido
   }
-  for (const campo of ['somConcluir', 'somEncerrar'] as const) {
+  for (const campo of [
+    'somConcluir',
+    'somEncerrar',
+    'iniciarComWindows',
+    'recolherAoPerderOFoco'
+  ] as const) {
     if (!(campo in p)) continue
     const lido = p[campo]
     if (typeof lido !== 'boolean') return { ok: false, erro: 'Pedido inválido.' }

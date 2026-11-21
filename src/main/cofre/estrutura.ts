@@ -61,6 +61,8 @@ hora_fim_do_dia: "18:00"
 volume: 60
 som_concluir_tarefa: false
 som_encerrar_o_dia: false
+iniciar_com_o_windows: false
+recolher_ao_perder_o_foco: true
 ---
 
 # Configurações
