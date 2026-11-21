@@ -42,7 +42,8 @@ export function novoRelogio(config: ConfiguracaoDoPomodoro): EstadoDoRelogio {
     restanteMs: config.focoMin * MS_POR_MINUTO,
     duracaoMs: config.focoMin * MS_POR_MINUTO,
     minutosDaFase: config.focoMin,
-    pausadoPor: null
+    pausadoPor: null,
+    lembretes: []
   }
 }
 
@@ -70,7 +71,8 @@ function comecarFoco(
     restanteMs: duracaoMs,
     duracaoMs,
     minutosDaFase: config.focoMin,
-    pausadoPor: null
+    pausadoPor: null,
+    lembretes: []
   }
 }
 

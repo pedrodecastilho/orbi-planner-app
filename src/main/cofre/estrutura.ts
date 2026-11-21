@@ -24,12 +24,33 @@ e "Mensal · dia 1" (ou "último dia"). Itens sem título contam como diários.
 - [ ] Revisar a agenda do dia
 `
 
-const LEMBRETES = `# Lembretes
+// O modelo que o primeiro uso criava antes dos lembretes recorrentes (fatia 5). Fica aqui só para
+// reconhecer um arquivo que ainda está exatamente assim e atualizá-lo sem risco.
+export const MODELO_ANTIGO_DOS_LEMBRETES = `# Lembretes
 
 <!-- Exemplos. Edite ou apague. -->
 - Beber um copo de água
 - Levantar e alongar
 `
+
+// Uma linha por lembrete. Recorrentes ("a cada N min") esperam a próxima pausa do Pomodoro; os de
+// horário fixo ("às HH:MM") avisam na hora. A janela limita as horas em que o lembrete vale.
+export const MODELO_DOS_LEMBRETES = `# Lembretes
+
+Uma linha por lembrete, com partes separadas por "|".
+Recorrentes ("a cada 60 min") esperam a próxima pausa do Pomodoro e aparecem nela.
+Os de horário fixo ("às 12:00") avisam na hora. A janela (09:00-18:00) limita quando valem.
+
+- Beber água | a cada 60 min | 09:00-18:00
+- Alongar | a cada 90 min | 09:00-18:00
+
+<!-- Exemplos de horário fixo. Tire os comentários para usar.
+- Almoço | às 12:00
+- Lanche | às 15:30
+-->
+`
+
+const LEMBRETES = MODELO_DOS_LEMBRETES
 
 const CONFIGURACOES = `---
 foco_minutos: 25

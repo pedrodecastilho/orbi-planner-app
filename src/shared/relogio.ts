@@ -1,6 +1,8 @@
 // O estado do relógio do Pomodoro, igual nos dois lados: o processo principal guarda e faz o
 // relógio andar; a tela só mostra.
 
+import type { LembreteDaPausa } from './lembretes'
+
 export type Fase = 'parado' | 'foco' | 'pausa' | 'pausa-longa' | 'espera-volta'
 
 export interface EstadoDoRelogio {
@@ -21,6 +23,8 @@ export interface EstadoDoRelogio {
   minutosDaFase: number
   /** Quem pausou o foco: você (Espaço) ou o computador, que dormiu. Null se não está pausado. */
   pausadoPor: 'voce' | 'sono' | null
+  /** Lembretes recorrentes (água, alongar) que venceram e aparecem nesta pausa. */
+  lembretes: LembreteDaPausa[]
 }
 
 export type AcaoDoRelogio = 'alternar' | 'voltar'
