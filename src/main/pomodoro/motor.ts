@@ -41,7 +41,8 @@ export function novoRelogio(config: ConfiguracaoDoPomodoro): EstadoDoRelogio {
     fimEm: null,
     restanteMs: config.focoMin * MS_POR_MINUTO,
     duracaoMs: config.focoMin * MS_POR_MINUTO,
-    minutosDaFase: config.focoMin
+    minutosDaFase: config.focoMin,
+    pausadoPor: null
   }
 }
 
@@ -68,7 +69,8 @@ function comecarFoco(
     fimEm: agora + duracaoMs,
     restanteMs: duracaoMs,
     duracaoMs,
-    minutosDaFase: config.focoMin
+    minutosDaFase: config.focoMin,
+    pausadoPor: null
   }
 }
 
@@ -84,9 +86,15 @@ export function alternar(
   if (e.fase === 'parado') return comecarFoco(1, config, agora)
   if (e.fase !== 'foco') return e
   if (e.correndo) {
-    return { ...e, correndo: false, fimEm: null, restanteMs: restanteAgora(e, agora) }
+    return {
+      ...e,
+      correndo: false,
+      fimEm: null,
+      restanteMs: restanteAgora(e, agora),
+      pausadoPor: 'voce'
+    }
   }
-  return { ...e, correndo: true, fimEm: agora + e.restanteMs }
+  return { ...e, correndo: true, fimEm: agora + e.restanteMs, pausadoPor: null }
 }
 
 /**
@@ -101,6 +109,22 @@ export function voltarAoFoco(
   if (e.fase !== 'pausa' && e.fase !== 'pausa-longa' && e.fase !== 'espera-volta') return e
   const proximo = e.ciclo >= config.voltasAtePausaLonga ? 1 : e.ciclo + 1
   return comecarFoco(proximo, config, agora)
+}
+
+/**
+ * O computador dormiu (ou o aplicativo ficou parado) e o relógio só percebeu agora: se estava
+ * contando o FOCO, ele fica pausado no ponto em que `ate` o deixou, para o tempo de sono não contar
+ * (nem pomodoro). Nas pausas e nos outros estados nada muda: descansar durante o sono é normal.
+ */
+export function pausarPorSono(e: EstadoDoRelogio, ate: number): EstadoDoRelogio {
+  if (e.fase !== 'foco' || !e.correndo || e.fimEm === null) return e
+  return {
+    ...e,
+    correndo: false,
+    fimEm: null,
+    restanteMs: Math.max(0, e.fimEm - ate),
+    pausadoPor: 'sono'
+  }
 }
 
 /** Faz o relógio andar até `agora`: muda de fase quando o tempo da fase acaba. */
@@ -124,7 +148,8 @@ export function avancar(
         fimEm: agora + duracaoMs,
         restanteMs: duracaoMs,
         duracaoMs,
-        minutosDaFase: minutos
+        minutosDaFase: minutos,
+        pausadoPor: null
       },
       evento: { tipo: 'fim-do-ciclo', ciclo: e.ciclo, pausaLonga }
     }
@@ -132,7 +157,14 @@ export function avancar(
 
   // Fim da pausa: o relógio espera você voltar.
   return {
-    estado: { ...e, fase: 'espera-volta', correndo: false, fimEm: null, restanteMs: 0 },
+    estado: {
+      ...e,
+      fase: 'espera-volta',
+      correndo: false,
+      fimEm: null,
+      restanteMs: 0,
+      pausadoPor: null
+    },
     evento: { tipo: 'fim-da-pausa', pausaLonga: e.fase === 'pausa-longa' }
   }
 }

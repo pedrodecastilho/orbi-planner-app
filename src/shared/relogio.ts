@@ -19,6 +19,8 @@ export interface EstadoDoRelogio {
   duracaoMs: number
   /** Tamanho dos ciclos, para os textos ("pausa · 5 min"). */
   minutosDaFase: number
+  /** Quem pausou o foco: você (Espaço) ou o computador, que dormiu. Null se não está pausado. */
+  pausadoPor: 'voce' | 'sono' | null
 }
 
 export type AcaoDoRelogio = 'alternar' | 'voltar'

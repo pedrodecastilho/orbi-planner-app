@@ -327,6 +327,11 @@ function registrarORelogio(): void {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
       }
     },
+    aoDormir: () => {
+      for (const janela of BrowserWindow.getAllWindows()) {
+        if (!janela.isDestroyed()) janela.webContents.send('relogio-dormiu')
+      }
+    },
     aoAcontecer: (evento, estado) => {
       const aviso = descreverAviso(evento, estado.minutosDaFase, tarefaEmFoco?.titulo ?? null)
       void avisarDoFimDaFase(aviso)

@@ -176,8 +176,10 @@ describe('Relogio entrega o estado novo junto com o evento', () => {
       agora: () => agora
     })
     r.agir('alternar')
-    agora += MIN
-    r.andar()
+    for (let falta = MIN; falta > 0; falta -= 500) {
+      agora += 500
+      r.andar()
+    }
     expect(recebidos).toEqual([['fim-do-ciclo', 15]])
   })
 })

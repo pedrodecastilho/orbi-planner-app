@@ -43,6 +43,12 @@ const api = {
     ipcRenderer.on('relogio-mudou', ouvinte)
     return () => ipcRenderer.removeListener('relogio-mudou', ouvinte)
   },
+  /** O computador dormiu durante o foco e o relógio foi pausado. Devolve uma função que desfaz o aviso. */
+  aoDormirORelogio: (quandoDormir: () => void): (() => void) => {
+    const ouvinte = (): void => quandoDormir()
+    ipcRenderer.on('relogio-dormiu', ouvinte)
+    return () => ipcRenderer.removeListener('relogio-dormiu', ouvinte)
+  },
   informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
     ipcRenderer.invoke('tarefa-em-foco', tarefa),
   /** O processo principal pede um som (fim do foco, fim da pausa). Devolve uma função que desfaz o aviso. */

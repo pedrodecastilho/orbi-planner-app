@@ -8,6 +8,7 @@ import {
   atualizarConfiguracao,
   avancar,
   novoRelogio,
+  pausarPorSono,
   voltarAoFoco,
   type ConfiguracaoDoPomodoro,
   type EventoDoRelogio
@@ -16,11 +17,16 @@ import {
 const INTERVALO_DO_RELOGIO_MS = 500
 // A configuração fica em um arquivo: não precisamos lê-lo a cada meio segundo.
 const VALIDADE_DA_CONFIGURACAO_MS = 3000
+// O relógio anda a cada meio segundo. Se passou muito mais que isso entre dois passos, o computador
+// dormiu (ou o aplicativo ficou parado): o tempo parado não pode contar como foco.
+export const LIMITE_DE_SONO_MS = 10_000
 
 export interface OpcoesDoRelogio {
   lerConfiguracao: () => ConfiguracaoDoPomodoro
   aoMudar: (estado: EstadoDoRelogio) => void
   aoAcontecer: (evento: EventoDoRelogio, estado: EstadoDoRelogio) => void
+  /** O computador dormiu durante o foco e o relógio foi pausado. */
+  aoDormir?: () => void
   /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
   agora?: () => number
 }
@@ -34,7 +40,8 @@ function iguais(a: EstadoDoRelogio, b: EstadoDoRelogio): boolean {
     a.fimEm === b.fimEm &&
     a.restanteMs === b.restanteMs &&
     a.duracaoMs === b.duracaoMs &&
-    a.minutosDaFase === b.minutosDaFase
+    a.minutosDaFase === b.minutosDaFase &&
+    a.pausadoPor === b.pausadoPor
   )
 }
 
@@ -42,11 +49,13 @@ export class Relogio {
   private estado: EstadoDoRelogio
   private config: ConfiguracaoDoPomodoro
   private configLidaEm = Number.NEGATIVE_INFINITY
+  private ultimoPasso: number
   private intervalo: ReturnType<typeof setInterval> | null = null
   private readonly agora: () => number
 
   constructor(private readonly opcoes: OpcoesDoRelogio) {
     this.agora = opcoes.agora ?? Date.now
+    this.ultimoPasso = this.agora()
     this.config = opcoes.lerConfiguracao()
     this.estado = novoRelogio(this.config)
   }
@@ -84,6 +93,17 @@ export class Relogio {
   andar(): void {
     const agora = this.agora()
     const config = this.configuracao(agora)
+
+    // Passou muito tempo desde o último passo: o computador dormiu. Pausa o foco no ponto em que parou.
+    if (agora - this.ultimoPasso > LIMITE_DE_SONO_MS) {
+      const dormindo = pausarPorSono(this.estado, this.ultimoPasso)
+      if (dormindo !== this.estado) {
+        this.mudar(dormindo)
+        this.opcoes.aoDormir?.()
+      }
+    }
+    this.ultimoPasso = agora
+
     const { estado, evento } = avancar(atualizarConfiguracao(this.estado, config), config, agora)
     this.mudar(estado)
     if (evento) this.opcoes.aoAcontecer(evento, estado)

@@ -13,7 +13,14 @@
   import CofreInacessivel from './CofreInacessivel.svelte'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
-  import { estaNaPausa, estaSegurado, formatarTempo, legendaDoAnel } from '../relogio'
+  import {
+    AVISO_DE_SONO,
+    contextoDoFocoPausado,
+    estaNaPausa,
+    estaSegurado,
+    formatarTempo,
+    legendaDoAnel
+  } from '../relogio'
   import Anel from './Anel.svelte'
   import Pausa from './Pausa.svelte'
   import { descreverBackup } from '../backup'
@@ -274,10 +281,12 @@
     void window.api.backupDoDia().then(aplicar)
     void window.api.lerRelogio().then((e) => (relogio = e))
     const parar = window.api.aoMudarORelogio((e) => (relogio = e))
+    const pararSono = window.api.aoDormirORelogio(() => mostrarAviso({ texto: AVISO_DE_SONO }, 10))
     const intervalo = setInterval(() => (agoraMs = Date.now()), 250)
     window.addEventListener('focus', aoVoltarAoFoco)
     return () => {
       parar()
+      pararSono()
       clearInterval(intervalo)
       window.removeEventListener('focus', aoVoltarAoFoco)
       clearTimeout(temporizador)
@@ -348,7 +357,7 @@
           <div class="agora">
             <p class="o-context">
               {segurado && relogio?.fase === 'foco'
-                ? 'Pausado por você'
+                ? contextoDoFocoPausado(relogio)
                 : linhaDeContexto(fila.atual, fila.rotina)}
             </p>
             {#if relogio}
