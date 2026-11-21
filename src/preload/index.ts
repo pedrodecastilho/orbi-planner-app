@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
+import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
 import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
@@ -73,8 +74,9 @@ const api = {
   informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
     ipcRenderer.invoke('tarefa-em-foco', tarefa),
   /** O processo principal pede um som (fim do foco, fim da pausa). Devolve uma função que desfaz o aviso. */
-  aoTocarSom: (quandoTocar: (nome: string) => void): (() => void) => {
-    const ouvinte = (_evento: unknown, nome: string): void => quandoTocar(nome)
+  aoTocarSom: (quandoTocar: (nome: string, volume: number) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, nome: string, volume: number): void =>
+      quandoTocar(nome, volume)
     ipcRenderer.on('tocar-som', ouvinte)
     return () => ipcRenderer.removeListener('tocar-som', ouvinte)
   },
@@ -84,6 +86,11 @@ const api = {
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
+  lerConfiguracoes: (): Promise<Configuracoes> => ipcRenderer.invoke('configuracoes-ler'),
+  salvarConfiguracoes: (pedido: Partial<Configuracoes>): Promise<ResultadoDaConfiguracao> =>
+    ipcRenderer.invoke('configuracoes-salvar', pedido),
+  lerSilenciadoAte: (): Promise<number | null> => ipcRenderer.invoke('silenciado-ate'),
+  silenciar: (ligar: boolean): Promise<number | null> => ipcRenderer.invoke('silenciar', ligar),
   resumoDoDia: (): Promise<ResultadoDoResumo> => ipcRenderer.invoke('resumo-do-dia'),
   encerrarODia: (): Promise<ResultadoDoEncerramento> => ipcRenderer.invoke('encerrar-o-dia')
 }

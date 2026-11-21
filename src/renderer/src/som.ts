@@ -1,14 +1,18 @@
-// Tocar os sons do Orbi (família Madeira). Quem pede é o processo principal, que também decide
-// quando NÃO tocar (Não perturbe ligado). O volume virá das Configurações (fatia 7); por ora, 60%.
+// Tocar os sons do Orbi (família Feltro). Quem pede é o processo principal, que também decide
+// quando NÃO tocar (Não perturbe ligado, silêncio de 1 hora) e informa o volume das Configurações.
 
 import fimDoFoco from './assets/sons/orbi-fim-do-foco.wav?url'
 import fimDaPausa from './assets/sons/orbi-fim-da-pausa.wav?url'
 import lembrete from './assets/sons/orbi-lembrete.wav?url'
+import concluirTarefa from './assets/sons/orbi-concluir-tarefa.wav?url'
+import encerrarODia from './assets/sons/orbi-encerrar-o-dia.wav?url'
 
 const SONS: Record<string, string> = {
   'fim-do-foco': fimDoFoco,
   'fim-da-pausa': fimDaPausa,
-  lembrete
+  lembrete,
+  'concluir-tarefa': concluirTarefa,
+  'encerrar-o-dia': encerrarODia
 }
 
 export const VOLUME_PADRAO = 0.6

@@ -1,0 +1,104 @@
+// As configurações do Orbi, guardadas em Orbi/Configuracoes.md. Iguais nos dois lados.
+
+export interface Configuracoes {
+  focoMin: number
+  pausaMin: number
+  pausaLongaMin: number
+  voltasAtePausaLonga: number
+  /** Hora do lembrete "Quer encerrar o dia?", "HH:MM". */
+  fimDoDia: string
+  /** 0 a 100. */
+  volume: number
+  /** Som opcional ao concluir uma tarefa (desligado de fábrica). */
+  somConcluir: boolean
+  /** Som opcional ao encerrar o dia (desligado de fábrica). */
+  somEncerrar: boolean
+}
+
+export const CONFIGURACOES_PADRAO: Configuracoes = {
+  focoMin: 25,
+  pausaMin: 5,
+  pausaLongaMin: 15,
+  voltasAtePausaLonga: 4,
+  fimDoDia: '18:00',
+  volume: 60,
+  somConcluir: false,
+  somEncerrar: false
+}
+
+export const LIMITE_DE_MINUTOS = 240
+export const LIMITE_DE_VOLTAS = 12
+
+/** "18:30" -> 1110. Devolve null se não for uma hora válida (00:00 a 23:59). */
+export function minutosDaHora(texto: unknown): number | null {
+  const m = typeof texto === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(texto.trim()) : null
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  return h <= 23 && min <= 59 ? h * 60 + min : null
+}
+
+/** 1110 -> "18:30". */
+export function horaDosMinutos(minutos: number): string {
+  const dois = (n: number): string => String(n).padStart(2, '0')
+  return `${dois(Math.floor(minutos / 60))}:${dois(minutos % 60)}`
+}
+
+function inteiroEntre(valor: unknown, minimo: number, maximo: number): valor is number {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor >= minimo && valor <= maximo
+}
+
+/**
+ * Confere um pedido de mudança vindo da tela. Aceita só campos conhecidos com valores válidos:
+ * devolve o pedido limpo, ou a mensagem do primeiro problema.
+ */
+export function conferirPedido(
+  pedido: unknown
+): { ok: true; valor: Partial<Configuracoes> } | { ok: false; erro: string } {
+  if (!pedido || typeof pedido !== 'object') return { ok: false, erro: 'Pedido inválido.' }
+  const p = pedido as Record<string, unknown>
+  const valor: Partial<Configuracoes> = {}
+
+  const minutos: Array<['focoMin' | 'pausaMin' | 'pausaLongaMin', string]> = [
+    ['focoMin', 'O foco'],
+    ['pausaMin', 'A pausa'],
+    ['pausaLongaMin', 'A pausa longa']
+  ]
+  for (const [campo, nome] of minutos) {
+    if (!(campo in p)) continue
+    const lido = p[campo]
+    if (!inteiroEntre(lido, 1, LIMITE_DE_MINUTOS)) {
+      return { ok: false, erro: `${nome} precisa ser de 1 a ${LIMITE_DE_MINUTOS} minutos.` }
+    }
+    valor[campo] = lido
+  }
+  if ('voltasAtePausaLonga' in p) {
+    const lido = p['voltasAtePausaLonga']
+    if (!inteiroEntre(lido, 1, LIMITE_DE_VOLTAS)) {
+      return { ok: false, erro: `As voltas precisam ser de 1 a ${LIMITE_DE_VOLTAS}.` }
+    }
+    valor.voltasAtePausaLonga = lido
+  }
+  if ('fimDoDia' in p) {
+    const min = minutosDaHora(p['fimDoDia'])
+    if (min === null) return { ok: false, erro: 'A hora precisa ser como 18:00.' }
+    valor.fimDoDia = horaDosMinutos(min)
+  }
+  if ('volume' in p) {
+    const lido = p['volume']
+    if (!inteiroEntre(lido, 0, 100)) {
+      return { ok: false, erro: 'O volume precisa ser de 0 a 100.' }
+    }
+    valor.volume = lido
+  }
+  for (const campo of ['somConcluir', 'somEncerrar'] as const) {
+    if (!(campo in p)) continue
+    const lido = p[campo]
+    if (typeof lido !== 'boolean') return { ok: false, erro: 'Pedido inválido.' }
+    valor[campo] = lido
+  }
+  return { ok: true, valor }
+}
+
+export type ResultadoDaConfiguracao =
+  { ok: true; configuracoes: Configuracoes } | { ok: false; erro: string }

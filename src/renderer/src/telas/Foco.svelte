@@ -2,16 +2,17 @@
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
   Captura (Ctrl+N), conclui (Ctrl+Enter), pula (Ctrl+→) e edita (Ctrl+E ou clique no título),
   com aviso de 6 s e Desfazer onde cabe.
-  A linha de backup no rodapé é provisória: na fatia 7 ela passa para a tela de Configurações.
+  O backup e as demais opções ficam na tela de Configurações (Ctrl+,).
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { FilaDeFoco, InfoDoBackup, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
+  import type { FilaDeFoco, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
   import Captura from './Captura.svelte'
   import Editar from './Editar.svelte'
   import TarefaRemovida from './TarefaRemovida.svelte'
   import CofreInacessivel from './CofreInacessivel.svelte'
   import Resumo from './Resumo.svelte'
+  import Configuracoes from './Configuracoes.svelte'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import type { AvisoDoFimDoDia } from '../../../shared/resumo'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
@@ -26,7 +27,6 @@
   } from '../relogio'
   import Anel from './Anel.svelte'
   import Pausa from './Pausa.svelte'
-  import { descreverBackup } from '../backup'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
 
   interface Props {
@@ -143,7 +143,10 @@
   // Com um popup aberto, os atalhos e botões do painel ficam desligados.
   // Fim do dia: tela cheia com o resumo.
   let resumindo = $state(false)
-  const popupAberto = $derived(capturando || editando || removida !== null || resumindo)
+  let configurando = $state(false)
+  const popupAberto = $derived(
+    capturando || editando || removida !== null || resumindo || configurando
+  )
 
   function fecharOResumo(): void {
     resumindo = false
@@ -267,7 +270,10 @@
       }
       return
     }
-    if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
+    if (evento.ctrlKey && evento.key === ',') {
+      evento.preventDefault()
+      configurando = true
+    } else if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
       evento.preventDefault()
       abrirCaptura()
     } else if (evento.ctrlKey && evento.key.toLowerCase() === 'e') {
@@ -282,15 +288,11 @@
     }
   }
 
-  // ---- Backup (provisório aqui) ----
-  let ultimo = $state<InfoDoBackup | null>(null)
+  // ---- Backup do dia (a tela de Configurações mostra o último e faz um novo) ----
   let erro = $state<string | null>(null)
-  let fazendo = $state(true)
 
   function aplicar(resultado: ResultadoDoBackup): void {
-    ultimo = resultado.ultimo
     erro = resultado.erro
-    fazendo = false
   }
 
   function aoVoltarAoFoco(): void {
@@ -324,16 +326,7 @@
     }
   })
 
-  async function fazerAgora(): Promise<void> {
-    fazendo = true
-    aplicar(await window.api.fazerBackup())
-  }
-
   const prazo = $derived(fila?.atual ? descreverPrazo(fila.atual.prazo, new Date()) : null)
-
-  const situacao = $derived(
-    fazendo ? 'Fazendo backup…' : erro ? erro : descreverBackup(ultimo, new Date())
-  )
 
   // O processo principal precisa saber qual tarefa está em foco: é nela que o pomodoro é somado.
   const arquivoEmFoco = $derived(fila?.atual?.arquivo ?? null)
@@ -364,6 +357,12 @@
   <TarefaRemovida tarefa={removida} aoSeguir={seguirDaRemovida} aoRestaurar={restaurarRemovida} />
 {:else if resumindo}
   <Resumo aoVoltar={fecharOResumo} />
+{:else if configurando}
+  <Configuracoes
+    cofre={fila?.cofre ?? null}
+    aoVoltar={() => (configurando = false)}
+    aoTrocarPasta={aoEscolherOutraPasta}
+  />
 {:else}
   <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
   <main class="tela" inert={popupAberto}>
@@ -522,11 +521,15 @@
     {/if}
 
     <footer class="rodape">
-      <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
+      {#if erro}
+        <span class="o-body aviso" role="status">{erro}</span>
+      {/if}
       <div class="links">
-        <button class="link" onclick={abrirCaptura}>Capturar tarefa (Ctrl+N)</button>
+        <button class="link" onclick={abrirCaptura}>Capturar (Ctrl+N)</button>
         <button class="link" onclick={() => (resumindo = true)}>Encerrar o dia</button>
-        <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
+        <button class="link" onclick={() => (configurando = true)} title="Ctrl+,">
+          Configurações
+        </button>
       </div>
     </footer>
   </main>
