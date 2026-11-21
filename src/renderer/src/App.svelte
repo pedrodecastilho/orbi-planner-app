@@ -15,7 +15,7 @@
 
   onMount(() => {
     // O processo principal pede os sons do Pomodoro; tocam em qualquer tela.
-    const pararSom = window.api.aoTocarSom((nome) => tocarSom(nome))
+    const pararSom = window.api.aoTocarSom((nome, volume) => tocarSom(nome, volume))
     void window.api.estadoInicial().then((inicial) => {
       estado = inicial
       tela = inicial.cofre ? 'foco' : 'primeiro-uso'

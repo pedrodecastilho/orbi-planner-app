@@ -34,7 +34,7 @@ import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from './cofre/captura'
 import { dataComTracos } from './cofre/datas'
 import { lerConfiguracaoDoCofre } from './pomodoro/configuracao'
 import { Relogio } from './pomodoro/relogio'
-import { descreverAviso, type Aviso } from './pomodoro/avisos'
+import { descreverAviso, type Aviso, type NomeDoSom } from './pomodoro/avisos'
 import { naoPerturbarLigado } from './sistema/naoPerturbar'
 import { somarPomodoro } from './cofre/pomodoros'
 import { atualizarModeloAntigoDosLembretes, lerLembretesDoCofre } from './lembretes/formato'
@@ -42,6 +42,9 @@ import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { ControleDeFixos } from './lembretes/fixos'
 import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
 import { calcularResumo } from './cofre/resumo'
+import { lerConfiguracoes, salvarConfiguracoes } from './cofre/configuracoes'
+import { minutosDaHora } from '../shared/configuracoes'
+import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
 import { diaJaEncerrado, diasParaEncerrar, encerrarAutomaticamente } from './cofre/fimDoDia'
 import { ControleDoFimDoDia, HORA_DO_FIM_DO_DIA } from './lembretes/fimDoDia'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
@@ -237,6 +240,23 @@ export function registrarPedidos(): void {
   // "Fazer backup agora": sempre faz um novo.
   ipcMain.handle('fazer-backup', () => executarBackup(true))
 
+  // Configurações: a tela lê e grava; quem grava é só este lado (Configuracoes.md).
+  ipcMain.handle('configuracoes-ler', (): Configuracoes => {
+    return lerConfiguracoes(lerCofreEscolhido(app.getPath('userData')))
+  })
+  ipcMain.handle('configuracoes-salvar', (_evento, pedido: unknown): ResultadoDaConfiguracao => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+    return salvarConfiguracoes(cofre, pedido)
+  })
+
+  // "Silenciar por 1 hora": devolve até quando está silenciado (ms desde 1970) ou null.
+  ipcMain.handle('silenciado-ate', (): number | null => silenciadoAgora())
+  ipcMain.handle('silenciar', (_evento, ligar: unknown): number | null => {
+    silenciadoAte = ligar === true ? Date.now() + 60 * 60_000 : null
+    return silenciadoAte
+  })
+
   // Fim do dia: ver o resumo de hoje (não grava nada) e encerrar (grava o Diário do dia).
   ipcMain.handle('resumo-do-dia', (): ResultadoDoResumo => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
@@ -253,6 +273,7 @@ export function registrarPedidos(): void {
     if (!gravarFimDoDia(cofre, resumo, 'manual')) {
       return { ok: false, erro: 'Não consegui gravar o Diário.' }
     }
+    if (lerConfiguracoes(cofre).somEncerrar) void tocarSomDoOrbi('encerrar-o-dia')
     return { ok: true, resumo, arquivo: `Orbi/Diario/${dia}.md` }
   })
 }
@@ -266,7 +287,11 @@ async function mudarStatus(arquivo: unknown, status: unknown): Promise<Resultado
   const cofre = lerCofreEscolhido(app.getPath('userData'))
   if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
   await executarBackup(false)
-  return mudarStatusDaTarefa(cofre, arquivo, status as StatusTarefa)
+  const resultado = mudarStatusDaTarefa(cofre, arquivo, status as StatusTarefa)
+  if (resultado.ok && status === 'concluida' && lerConfiguracoes(cofre).somConcluir) {
+    void tocarSomDoOrbi('concluir-tarefa')
+  }
+  return resultado
 }
 
 // Na primeira abertura do dia (ou quando a data vira com o Orbi aberto), os itens do Rotina.md viram
@@ -353,9 +378,26 @@ async function notificarETocar(aviso: Aviso): Promise<void> {
     notificacao.show()
     console.log(`[orbi] notificação: ${aviso.titulo}`)
   }
+  await tocarSomDoOrbi(aviso.som)
+}
+
+// "Silenciar por 1 hora": só vale enquanto o Orbi está aberto (não é gravado em arquivo).
+let silenciadoAte: number | null = null
+
+function silenciadoAgora(): number | null {
+  if (silenciadoAte !== null && Date.now() >= silenciadoAte) silenciadoAte = null
+  return silenciadoAte
+}
+
+// O som do Orbi (a tela toca o WAV). Não toca com o "Não perturbar" do Windows ligado, com o
+// silêncio de 1 hora ou com o volume em zero. O volume vem das Configurações.
+async function tocarSomDoOrbi(nome: NomeDoSom): Promise<void> {
+  if (silenciadoAgora() !== null) return
+  const volume = lerConfiguracoes(lerCofreEscolhido(app.getPath('userData'))).volume
+  if (volume === 0) return
   if (await naoPerturbarLigado()) return
   for (const janela of BrowserWindow.getAllWindows()) {
-    if (!janela.isDestroyed()) janela.webContents.send('tocar-som', aviso.som)
+    if (!janela.isDestroyed()) janela.webContents.send('tocar-som', nome, volume / 100)
   }
 }
 
@@ -473,7 +515,11 @@ function registrarOsLembretesFixos(): void {
     if (mudou) avisarATela()
 
     const mudouOFim = fimDoDia.expirar(agora)
-    const novoFim = fimDoDia.verificar(agora, HORA_DO_FIM_DO_DIA, valeLembrarDoFimDoDia)
+    const novoFim = fimDoDia.verificar(
+      agora,
+      minutosDaHora(lerConfiguracoes(cofre).fimDoDia) ?? HORA_DO_FIM_DO_DIA,
+      valeLembrarDoFimDoDia
+    )
     if (novoFim) {
       void notificarETocar({
         titulo: 'Fim do dia',

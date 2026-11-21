@@ -1,0 +1,304 @@
+<!--
+  Configurações: os valores ficam em Orbi/Configuracoes.md (o Orbi grava só a linha que você mexeu).
+  Abre com Ctrl+, e fecha com Esc ou "Voltar". Cada campo salva ao sair dele.
+-->
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import type { Configuracoes } from '../../../shared/configuracoes'
+  import type { InfoDoBackup } from '../../../shared/tipos'
+  import { descreverBackup } from '../backup'
+  import { tocarSom } from '../som'
+
+  interface Props {
+    cofre: string | null
+    aoVoltar: () => void
+    aoTrocarPasta: () => void
+  }
+  let { cofre, aoVoltar, aoTrocarPasta }: Props = $props()
+
+  let config = $state<Configuracoes | null>(null)
+  let erro = $state<string | null>(null)
+
+  onMount(() => {
+    void window.api.lerConfiguracoes().then((c) => (config = c))
+    void window.api.lerSilenciadoAte().then((t) => (silenciadoAte = t))
+    void window.api.backupDoDia().then((r) => {
+      ultimo = r.ultimo
+      erroDoBackup = r.erro
+      fazendo = false
+    })
+  })
+
+  // Grava um campo. Se o valor não vale, mostra o motivo e volta ao valor de antes.
+  async function salvar(pedido: Partial<Configuracoes>): Promise<void> {
+    const r = await window.api.salvarConfiguracoes(pedido)
+    if (r.ok) {
+      config = r.configuracoes
+      erro = null
+    } else {
+      erro = r.erro
+      config = await window.api.lerConfiguracoes()
+    }
+  }
+
+  function aoMudarNumero(campo: keyof Configuracoes, evento: Event): void {
+    const campoDeTexto = evento.currentTarget as HTMLInputElement
+    void salvar({ [campo]: campoDeTexto.valueAsNumber }).then(() => {
+      if (config) campoDeTexto.value = String(config[campo])
+    })
+  }
+
+  function aoMudarHora(evento: Event): void {
+    void salvar({ fimDoDia: (evento.currentTarget as HTMLInputElement).value })
+  }
+
+  function aoMudarVolume(evento: Event): void {
+    void salvar({ volume: Number((evento.currentTarget as HTMLInputElement).value) })
+  }
+
+  // ---- Silenciar por 1 hora ----
+  let silenciadoAte = $state<number | null>(null)
+
+  async function silenciar(ligar: boolean): Promise<void> {
+    silenciadoAte = await window.api.silenciar(ligar)
+  }
+
+  function horaDe(ms: number): string {
+    const d = new Date(ms)
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  // ---- Backup ----
+  let ultimo = $state<InfoDoBackup | null>(null)
+  let erroDoBackup = $state<string | null>(null)
+  let fazendo = $state(true)
+
+  async function fazerBackup(): Promise<void> {
+    fazendo = true
+    const r = await window.api.fazerBackup()
+    ultimo = r.ultimo
+    erroDoBackup = r.erro
+    fazendo = false
+  }
+
+  const situacaoDoBackup = $derived(
+    fazendo ? 'Fazendo backup…' : (erroDoBackup ?? descreverBackup(ultimo, new Date()))
+  )
+
+  function aoTeclar(evento: KeyboardEvent): void {
+    if (evento.key === 'Escape') {
+      evento.preventDefault()
+      aoVoltar()
+    }
+  }
+</script>
+
+<svelte:window onkeydown={aoTeclar} />
+
+<main class="tela">
+  <header class="topo">
+    <button class="link" onclick={aoVoltar} title="Esc">← Voltar</button>
+    <h1 class="o-title">Configurações</h1>
+  </header>
+
+  {#if config}
+    <div class="corpo">
+      {#if erro}
+        <p class="o-body erro" role="alert">{erro}</p>
+      {/if}
+
+      <section>
+        <h2 class="o-context">Pomodoro</h2>
+        <label class="o-setting">
+          <span>Foco (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.focoMin}
+            onchange={(e) => aoMudarNumero('focoMin', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Pausa (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.pausaMin}
+            onchange={(e) => aoMudarNumero('pausaMin', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Pausa longa (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.pausaLongaMin}
+            onchange={(e) => aoMudarNumero('pausaLongaMin', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Voltas até a pausa longa</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="12"
+            value={config.voltasAtePausaLonga}
+            onchange={(e) => aoMudarNumero('voltasAtePausaLonga', e)}
+          />
+        </label>
+      </section>
+
+      <section>
+        <h2 class="o-context">Fim do dia</h2>
+        <label class="o-setting">
+          <span>Lembrar de encerrar às</span>
+          <input class="o-number" type="time" value={config.fimDoDia} onchange={aoMudarHora} />
+        </label>
+      </section>
+
+      <section>
+        <h2 class="o-context">Sons</h2>
+        <label class="o-setting">
+          <span>Volume</span>
+          <span class="volume">
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={config.volume}
+              onchange={aoMudarVolume}
+              aria-label="Volume dos sons"
+            />
+            <span class="o-setting__value">{config.volume}%</span>
+          </span>
+        </label>
+        <div class="o-setting">
+          <span>Ouvir um som de teste</span>
+          <button
+            class="o-setting__link"
+            onclick={() => tocarSom('lembrete', (config?.volume ?? 0) / 100)}
+          >
+            Ouvir
+          </button>
+        </div>
+        <div class="o-setting">
+          <span>Som ao concluir uma tarefa</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.somConcluir}
+            aria-label="Som ao concluir uma tarefa"
+            onclick={() => config && salvar({ somConcluir: !config.somConcluir })}
+          ></button>
+        </div>
+        <div class="o-setting">
+          <span>Som ao encerrar o dia</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.somEncerrar}
+            aria-label="Som ao encerrar o dia"
+            onclick={() => config && salvar({ somEncerrar: !config.somEncerrar })}
+          ></button>
+        </div>
+        <div class="o-setting">
+          {#if silenciadoAte !== null}
+            <span>Silenciado até {horaDe(silenciadoAte)}</span>
+            <button class="o-setting__link" onclick={() => silenciar(false)}>Voltar a tocar</button>
+          {:else}
+            <span>Silenciar por 1 hora</span>
+            <button class="o-setting__link" onclick={() => silenciar(true)}>Silenciar</button>
+          {/if}
+        </div>
+      </section>
+
+      <section>
+        <h2 class="o-context">Backup</h2>
+        <div class="o-setting">
+          <span class="o-setting__value esquerda" class:erro={erroDoBackup !== null} role="status">
+            {situacaoDoBackup}
+          </span>
+          <button class="o-setting__link" onclick={fazerBackup} disabled={fazendo}>
+            Fazer agora
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="o-context">Cofre</h2>
+        <div class="o-setting">
+          <span class="o-setting__value esquerda">{cofre ?? ''}</span>
+          <button class="o-setting__link" onclick={aoTrocarPasta}>Trocar</button>
+        </div>
+      </section>
+    </div>
+  {:else}
+    <p class="o-body">Carregando…</p>
+  {/if}
+</main>
+
+<style>
+  .tela {
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--space-4) var(--space-8) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .topo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+  .corpo {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+  }
+  .corpo :global(.o-setting) {
+    width: 100%;
+  }
+  .volume {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .volume input {
+    width: 110px;
+  }
+  .esquerda {
+    text-align: left;
+  }
+  .erro {
+    color: var(--color-alert);
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: var(--space-1) 0;
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--color-accent-text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>
