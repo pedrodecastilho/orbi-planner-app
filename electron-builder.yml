@@ -17,8 +17,16 @@ asarUnpack:
 win:
   executableName: orbi
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: Orbi-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
+  # Só o atalho do menu Iniciar: o Orbi vive na bandeja, não precisa de ícone na área de trabalho.
+  # (O atalho do Iniciar também dá ao Windows o identificador do app, que as notificações usam.)
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  # Instala só para o seu usuário, sem pedir permissão de administrador.
+  oneClick: true
+  perMachine: false
 npmRebuild: false
+# Sem atualização automática no MVP.
+publish: null

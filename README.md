@@ -33,6 +33,14 @@ npm run dev
 | `npm test` | roda os testes automáticos (Vitest) |
 | `npm run lint` | procura erros de estilo e de código |
 | `npm run build` | gera o app compilado na pasta `out` |
+| `npm run build:win` | gera o instalador em `dist/Orbi-<versão>-setup.exe` |
+
+## Instalar o Orbi no Windows
+
+`npm run build:win` gera `dist\Orbi-1.0.0-setup.exe`. Ao abrir o instalador, o Orbi é instalado só para
+o seu usuário (sem pedir administrador) e ganha um atalho no menu Iniciar. O instalador não é
+assinado, então o Windows pode avisar "O Windows protegeu o seu PC": clique em **Mais informações**
+e depois em **Executar assim mesmo**. Para desinstalar: Configurações do Windows > Aplicativos.
 
 ## Onde fica cada coisa
 
