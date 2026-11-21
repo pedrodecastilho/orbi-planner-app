@@ -55,3 +55,9 @@ export function frasesDosLembretes(lembretes: Record<string, number>): string {
     .map(([titulo, vezes]) => `${titulo}: ${vezes}`)
     .join(', ')
 }
+
+/** O lembrete "Quer encerrar o dia?" que está na tela esperando resposta. */
+export interface AvisoDoFimDoDia {
+  /** Pode escolher "Mais tarde"? (Só uma vez.) */
+  podeAdiar: boolean
+}

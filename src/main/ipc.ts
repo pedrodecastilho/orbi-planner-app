@@ -42,6 +42,8 @@ import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { ControleDeFixos } from './lembretes/fixos'
 import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
 import { calcularResumo } from './cofre/resumo'
+import { diaJaEncerrado, diasParaEncerrar, encerrarAutomaticamente } from './cofre/fimDoDia'
+import { ControleDoFimDoDia, HORA_DO_FIM_DO_DIA } from './lembretes/fimDoDia'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type { LembreteAtivo } from '../shared/lembretes'
 import { nomeDeNotaValido } from './cofre/caminhos'
@@ -271,9 +273,26 @@ async function mudarStatus(arquivo: unknown, status: unknown): Promise<Resultado
 // tarefas. Antes da primeira gravação, garante o backup do dia. Pedidos juntos esperam o mesmo trabalho.
 let preparandoARotina: Promise<void> | null = null
 
+// Dias que ficaram sem "Encerrar o dia" (você esqueceu) são encerrados na primeira abertura seguinte.
+// Confere uma vez por dia (e de novo se o cofre mudar).
+let diaConferido: string | null = null
+
+async function encerrarOsDiasAbertos(cofre: string): Promise<void> {
+  const hoje = dataComTracos(new Date())
+  const chave = `${cofre}|${hoje}`
+  if (diaConferido === chave) return
+  const dias = diasParaEncerrar(cofre, hoje)
+  if (dias.length > 0) {
+    await executarBackup(false)
+    encerrarAutomaticamente(cofre, dias)
+  }
+  diaConferido = chave
+}
+
 function prepararARotinaDeHoje(cofre: string): Promise<void> {
   if (preparandoARotina) return preparandoARotina
   preparandoARotina = (async (): Promise<void> => {
+    await encerrarOsDiasAbertos(cofre) // antes de a rotina reiniciar as notas de ontem
     if (!rotinaPrecisaDeTrabalho(cofre)) return
     await executarBackup(false)
     prepararRotinaDoDia(cofre)
@@ -413,6 +432,21 @@ function registrarORelogio(): void {
 // Aparecem na janela com Feito e Adiar 10 min; o Windows mostra a notificação (sem som do Windows).
 function registrarOsLembretesFixos(): void {
   const fixos = new ControleDeFixos()
+  const fimDoDia = new ControleDoFimDoDia()
+
+  const avisarOFimDoDia = (): void => {
+    for (const janela of BrowserWindow.getAllWindows()) {
+      if (!janela.isDestroyed()) janela.webContents.send('fim-do-dia-mudou', fimDoDia.ativo())
+    }
+  }
+
+  // Só vale lembrar se hoje você concluiu algo e o dia ainda não foi encerrado.
+  const valeLembrarDoFimDoDia = (): boolean => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre || !cofreEstaPronto(cofre)) return false
+    const hoje = dataComTracos(new Date())
+    return !diaJaEncerrado(cofre, hoje) && calcularResumo(cofre, hoje).concluidas.length > 0
+  }
 
   const avisarATela = (): void => {
     const ativos = fixos.ativos()
@@ -437,12 +471,32 @@ function registrarOsLembretesFixos(): void {
       if (novos.length > 0) mudou = true
     }
     if (mudou) avisarATela()
+
+    const mudouOFim = fimDoDia.expirar(agora)
+    const novoFim = fimDoDia.verificar(agora, HORA_DO_FIM_DO_DIA, valeLembrarDoFimDoDia)
+    if (novoFim) {
+      void notificarETocar({
+        titulo: 'Fim do dia',
+        texto: 'Quer encerrar o dia?',
+        som: 'lembrete'
+      })
+    }
+    if (mudouOFim || novoFim) avisarOFimDoDia()
   }
 
   const intervalo = setInterval(passo, 10_000)
   app.on('before-quit', () => clearInterval(intervalo))
 
   ipcMain.handle('lembretes-ativos', (): LembreteAtivo[] => fixos.ativos())
+
+  ipcMain.handle('fim-do-dia-ativo', () => fimDoDia.ativo())
+  ipcMain.handle('fim-do-dia-responder', (_evento, resposta: unknown) => {
+    if (resposta === 'encerrar' || resposta === 'depois') {
+      fimDoDia.responder(resposta, new Date())
+      avisarOFimDoDia()
+    }
+    return fimDoDia.ativo()
+  })
 
   // Feito grava no diário do dia (antes, garante o backup); Adiar volta em 10 minutos, uma vez.
   ipcMain.handle(
