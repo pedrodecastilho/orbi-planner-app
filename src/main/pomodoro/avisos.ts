@@ -5,7 +5,7 @@
 import { fraseDaPausaComLembretes, type LembreteDaPausa } from '../../shared/lembretes'
 import type { EventoDoRelogio } from './motor'
 
-export type NomeDoSom = 'fim-do-foco' | 'fim-da-pausa'
+export type NomeDoSom = 'fim-do-foco' | 'fim-da-pausa' | 'lembrete'
 
 export interface Aviso {
   titulo: string
