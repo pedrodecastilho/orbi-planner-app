@@ -46,7 +46,7 @@ import { criarBandeja } from './bandeja'
 import { definirCompacto, estaCompacto, mostrarAJanela } from './janela'
 import { aplicarInicioComWindows } from './sistema/inicio'
 import { restanteAgora } from '../shared/relogio'
-import { lerConfiguracoes, salvarConfiguracoes } from './cofre/configuracoes'
+import { camposInvalidos, lerConfiguracoes, salvarConfiguracoes } from './cofre/configuracoes'
 import { minutosDaHora } from '../shared/configuracoes'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
 import { diaJaEncerrado, diasParaEncerrar, encerrarAutomaticamente } from './cofre/fimDoDia'
@@ -266,6 +266,11 @@ export function registrarPedidos(): void {
     if (typeof ligado === 'boolean') definirCompacto(ligado)
   })
 
+  // Campos de Configuracoes.md com valor inválido (o Orbi usa o padrão): a tela avisa e diz onde.
+  ipcMain.handle('configuracoes-invalidas', (): string[] =>
+    camposInvalidos(lerCofreEscolhido(app.getPath('userData')))
+  )
+
   // "Silenciar por 1 hora": devolve até quando está silenciado (ms desde 1970) ou null.
   ipcMain.handle('silenciado-ate', (): number | null => silenciadoAgora())
   ipcMain.handle('silenciar', (_evento, ligar: unknown): number | null => {
@@ -277,7 +282,10 @@ export function registrarPedidos(): void {
   ipcMain.handle('resumo-do-dia', (): ResultadoDoResumo => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre || !cofreEstaPronto(cofre)) return { ok: false, erro: 'Não encontrei o cofre.' }
-    return { ok: true, resumo: calcularResumo(cofre, dataComTracos(new Date())) }
+    const hoje = dataComTracos(new Date())
+    const resumo = calcularResumo(cofre, hoje)
+    if (backupFalhouEm === hoje) resumo.backupFalhou = true
+    return { ok: true, resumo }
   })
 
   ipcMain.handle('encerrar-o-dia', async (): Promise<ResultadoDoEncerramento> => {
@@ -286,6 +294,7 @@ export function registrarPedidos(): void {
     await executarBackup(false)
     const dia = dataComTracos(new Date())
     const resumo = calcularResumo(cofre, dia)
+    if (backupFalhouEm === dia) resumo.backupFalhou = true
     if (!gravarFimDoDia(cofre, resumo, 'manual')) {
       return { ok: false, erro: 'Não consegui gravar o Diário.' }
     }
@@ -351,6 +360,9 @@ function dataDoPrazo(prazo: 'hoje' | 'amanha', agora: Date): string {
   return dataComTracos(dia)
 }
 
+// O dia em que o backup falhou (e ainda não deu certo): entra no resumo do dia como fato.
+let backupFalhouEm: string | null = null
+
 // Se dois pedidos chegarem juntos, o segundo espera o primeiro em vez de zipar o cofre duas vezes.
 let emAndamento: Promise<ResultadoDoBackup> | null = null
 
@@ -361,8 +373,10 @@ function executarBackup(forcar: boolean): Promise<ResultadoDoBackup> {
     if (!cofre) return { ultimo: null, erro: null }
     try {
       if (forcar || !temBackupDeHoje(cofre)) await fazerBackup(cofre)
+      backupFalhouEm = null
       return { ultimo: ultimoBackup(cofre), erro: null }
     } catch {
+      backupFalhouEm = dataComTracos(new Date())
       return { ultimo: ultimoBackup(cofre), erro: 'Não consegui fazer o backup do cofre.' }
     }
   })().finally(() => {

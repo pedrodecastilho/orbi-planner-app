@@ -105,6 +105,7 @@ const api = {
   lerConfiguracoes: (): Promise<Configuracoes> => ipcRenderer.invoke('configuracoes-ler'),
   salvarConfiguracoes: (pedido: Partial<Configuracoes>): Promise<ResultadoDaConfiguracao> =>
     ipcRenderer.invoke('configuracoes-salvar', pedido),
+  camposInvalidos: (): Promise<string[]> => ipcRenderer.invoke('configuracoes-invalidas'),
   lerSilenciadoAte: (): Promise<number | null> => ipcRenderer.invoke('silenciado-ate'),
   silenciar: (ligar: boolean): Promise<number | null> => ipcRenderer.invoke('silenciar', ligar),
   resumoDoDia: (): Promise<ResultadoDoResumo> => ipcRenderer.invoke('resumo-do-dia'),

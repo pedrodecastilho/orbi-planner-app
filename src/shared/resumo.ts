@@ -18,6 +18,8 @@ export interface ResumoDoDia {
   focoMinutos: number
   /** Quantas vezes cada lembrete foi marcado como Feito no dia. */
   lembretes: Record<string, number>
+  /** O backup de hoje falhou (e ainda não deu certo). Entra no resumo como fato. */
+  backupFalhou?: boolean
 }
 
 export type ResultadoDoResumo = { ok: true; resumo: ResumoDoDia } | { ok: false; erro: string }

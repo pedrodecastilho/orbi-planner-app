@@ -89,6 +89,7 @@ export function blocoDoResumo(resumo: ResumoDoDia): string {
   const linhas = [COMECO_DO_RESUMO, '## Resumo do dia', '', frasesDoResumo(resumo)]
   const lembretes = frasesDosLembretes(resumo.lembretes)
   if (lembretes !== '') linhas.push('', `Lembretes feitos — ${lembretes}.`)
+  if (resumo.backupFalhou) linhas.push('', 'Backup: falhou hoje e não foi refeito.')
   if (resumo.concluidas.length > 0) {
     linhas.push('', '### Concluídas')
     for (const t of resumo.concluidas) {

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { FilaDeFoco, ResultadoDoBackup, Tarefa } from '../../../shared/tipos'
+  import type { FilaDeFoco, ResultadoDoBackup, StatusTarefa, Tarefa } from '../../../shared/tipos'
   import Captura from './Captura.svelte'
   import Editar from './Editar.svelte'
   import TarefaRemovida from './TarefaRemovida.svelte'
@@ -189,22 +189,53 @@
     ocupado = true
     const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
     if (resultado.ok) {
-      const anterior = resultado.statusAnterior
-      mostrarAviso(
-        {
-          texto: `Concluída: ${tarefa.titulo}.`,
-          desfazer: async () => {
-            await window.api.mudarStatus(tarefa.arquivo, anterior)
-            await atualizarFila()
-          }
-        },
-        6
-      )
+      avisarDaConclusao(tarefa, resultado.statusAnterior)
     } else {
-      mostrarAviso({ texto: resultado.erro }, 10)
+      // Não gravou: a mudança fica guardada na faixa, com "Tentar de novo".
+      falhaAoSalvar = { tarefa: $state.snapshot(tarefa), mensagem: resultado.erro }
     }
     await atualizarFila()
     ocupado = false
+  }
+
+  function avisarDaConclusao(tarefa: Tarefa, anterior: StatusTarefa): void {
+    mostrarAviso(
+      {
+        texto: `Concluída: ${tarefa.titulo}.`,
+        desfazer: async () => {
+          await window.api.mudarStatus(tarefa.arquivo, anterior)
+          await atualizarFila()
+        }
+      },
+      6
+    )
+  }
+
+  // ---- Avisos que ficam até resolver (falha ao salvar, backup, configuração inválida) ----
+  let falhaAoSalvar = $state<{ tarefa: Tarefa; mensagem: string } | null>(null)
+  let camposInvalidos = $state<string[]>([])
+
+  async function tentarSalvarDeNovo(): Promise<void> {
+    const falha = falhaAoSalvar
+    if (!falha || ocupado) return
+    ocupado = true
+    const resultado = await window.api.mudarStatus(falha.tarefa.arquivo, 'concluida')
+    if (resultado.ok) {
+      falhaAoSalvar = null
+      avisarDaConclusao(falha.tarefa, resultado.statusAnterior)
+    } else {
+      falhaAoSalvar = { ...falha, mensagem: resultado.erro }
+    }
+    await atualizarFila()
+    ocupado = false
+  }
+
+  function conferirAConfiguracao(): void {
+    void window.api.camposInvalidos().then((c) => (camposInvalidos = c))
+  }
+
+  function tentarOBackupDeNovo(): void {
+    void window.api.fazerBackup().then(aplicar)
   }
 
   async function pular(): Promise<void> {
@@ -333,6 +364,7 @@
   // Relê "recolher ao sair" quando você volta das Configurações (e ao abrir).
   $effect(() => {
     if (!configurando) {
+      conferirAConfiguracao()
       void window.api.lerConfiguracoes().then((c) => (recolherAoSair = c.recolherAoPerderOFoco))
     }
   })
@@ -348,12 +380,14 @@
     // Com uma ação em andamento ou um popup aberto, não comparamos nada.
     if (ocupado || popupAberto) return
     void atualizarFila(true)
+    conferirAConfiguracao()
   }
 
   // Ao abrir: lê a fila e faz o backup do dia se ainda não houve. Sempre que a janela volta
   // a ser a ativa (depois de você editar algo no Obsidian), a fila é lida de novo.
   onMount(() => {
     void atualizarFila()
+    conferirAConfiguracao()
     void window.api.backupDoDia().then(aplicar)
     void window.api.lerRelogio().then((e) => (relogio = e))
     void window.api.lerLembretesAtivos().then((ativos) => (lembretes = ativos))
@@ -437,6 +471,40 @@
 {:else}
   <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
   <main class="tela" inert={popupAberto}>
+    {#if falhaAoSalvar}
+      <div class="o-banner faixa lembrete" role="alert">
+        <span class="o-dot" aria-hidden="true"></span>
+        <span class="hora">
+          Não consegui salvar "{falhaAoSalvar.tarefa.titulo}". Guardei a mudança.
+        </span>
+        <div class="o-banner__actions">
+          <button class="link" onclick={tentarSalvarDeNovo} disabled={ocupado}>
+            Tentar de novo
+          </button>
+          <button class="link" onclick={() => (falhaAoSalvar = null)}>Descartar</button>
+        </div>
+      </div>
+    {/if}
+    {#if erro}
+      <div class="o-banner faixa lembrete" role="alert">
+        <span class="o-dot" aria-hidden="true"></span>
+        <span class="hora">O backup do cofre falhou.</span>
+        <div class="o-banner__actions">
+          <button class="link" onclick={tentarOBackupDeNovo}>Tentar de novo</button>
+        </div>
+      </div>
+    {/if}
+    {#if camposInvalidos.length > 0}
+      <div class="o-banner faixa lembrete" role="alert">
+        <span class="o-dot" aria-hidden="true"></span>
+        <span class="hora">
+          Valor inválido em Configuracoes.md ({camposInvalidos.join(', ')}). Usando o padrão.
+        </span>
+        <div class="o-banner__actions">
+          <button class="link" onclick={() => (configurando = true)}>Configurações</button>
+        </div>
+      </div>
+    {/if}
     {#if lembretes.length > 0}
       {@const lembrete = lembretes[0]}
       <div class="o-banner faixa lembrete" role="alert">
@@ -592,11 +660,8 @@
     {/if}
 
     <footer class="rodape">
-      {#if erro}
-        <span class="o-body aviso" role="status">{erro}</span>
-      {/if}
       <div class="links">
-        <button class="link" onclick={abrirCaptura}>Capturar (Ctrl+N)</button>
+        <button class="link" onclick={abrirCaptura} title="Ctrl+N">Capturar</button>
         <button class="link" onclick={() => (resumindo = true)}>Encerrar o dia</button>
         <button class="link" onclick={() => (configurando = true)} title="Ctrl+,">
           Configurações
