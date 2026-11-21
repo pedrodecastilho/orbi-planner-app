@@ -13,3 +13,8 @@ export function dataCompacta(quando: Date): string {
 export function dataComTracos(quando: Date): string {
   return `${quando.getFullYear()}-${doisDigitos(quando.getMonth() + 1)}-${doisDigitos(quando.getDate())}`
 }
+
+/** AAAA-MM-DDTHH:MM, na hora local (o campo `concluida_em` das tarefas). */
+export function dataEHora(quando: Date): string {
+  return `${dataComTracos(quando)}T${doisDigitos(quando.getHours())}:${doisDigitos(quando.getMinutes())}`
+}

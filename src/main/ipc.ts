@@ -40,7 +40,9 @@ import { somarPomodoro } from './cofre/pomodoros'
 import { atualizarModeloAntigoDosLembretes, lerLembretesDoCofre } from './lembretes/formato'
 import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { ControleDeFixos } from './lembretes/fixos'
-import { registrarLembreteFeito } from './cofre/diario'
+import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
+import { calcularResumo } from './cofre/resumo'
+import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type { LembreteAtivo } from '../shared/lembretes'
 import { nomeDeNotaValido } from './cofre/caminhos'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
@@ -232,6 +234,25 @@ export function registrarPedidos(): void {
 
   // "Fazer backup agora": sempre faz um novo.
   ipcMain.handle('fazer-backup', () => executarBackup(true))
+
+  // Fim do dia: ver o resumo de hoje (não grava nada) e encerrar (grava o Diário do dia).
+  ipcMain.handle('resumo-do-dia', (): ResultadoDoResumo => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre || !cofreEstaPronto(cofre)) return { ok: false, erro: 'Não encontrei o cofre.' }
+    return { ok: true, resumo: calcularResumo(cofre, dataComTracos(new Date())) }
+  })
+
+  ipcMain.handle('encerrar-o-dia', async (): Promise<ResultadoDoEncerramento> => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre || !cofreEstaPronto(cofre)) return { ok: false, erro: 'Não encontrei o cofre.' }
+    await executarBackup(false)
+    const dia = dataComTracos(new Date())
+    const resumo = calcularResumo(cofre, dia)
+    if (!gravarFimDoDia(cofre, resumo, 'manual')) {
+      return { ok: false, erro: 'Não consegui gravar o Diário.' }
+    }
+    return { ok: true, resumo, arquivo: `Orbi/Diario/${dia}.md` }
+  })
 }
 
 const STATUS_VALIDOS: StatusTarefa[] = ['pendente', 'fazendo', 'concluida']
@@ -326,6 +347,14 @@ async function contarPomodoro(arquivo: string): Promise<void> {
   somarPomodoro(cofre, arquivo)
 }
 
+// O Diário do dia soma todo ciclo de foco, com ou sem tarefa em foco.
+async function contarNoDiario(): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  await executarBackup(false)
+  registrarPomodoroNoDiario(cofre, lerConfiguracaoDoCofre(cofre).focoMin)
+}
+
 function registrarORelogio(): void {
   // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
   const recorrentes = new ControleDeRecorrentes(Date.now())
@@ -354,7 +383,10 @@ function registrarORelogio(): void {
       )
       void notificarETocar(aviso)
       // No fim de cada ciclo de foco (não da pausa), soma 1 pomodoro na tarefa que estava em foco.
-      if (evento.tipo === 'fim-do-ciclo' && tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
+      if (evento.tipo === 'fim-do-ciclo') {
+        if (tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
+        void contarNoDiario()
+      }
     }
   })
   relogio.iniciar()

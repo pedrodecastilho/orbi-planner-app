@@ -7,7 +7,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { ResultadoDeStatus, StatusTarefa } from '../../shared/tipos'
 import { proximoId } from './captura'
-import { definirCamposNoTexto } from './campos'
+import { definirCamposNoTexto, type CampoNovo } from './campos'
+import { dataEHora } from './datas'
 import { caminhoCompleto, nomeDeNotaValido } from './caminhos'
 import { cofreEstaPronto } from './estrutura'
 import { lerStatus, lerTarefas } from './tarefas'
@@ -26,9 +27,13 @@ export interface TextoAlterado {
 export function alterarStatusNoTexto(
   texto: string,
   novoStatus: StatusTarefa,
-  idNovo: string | null = null
+  idNovo: string | null = null,
+  /** Se dado, a nota guarda `concluida_em` ao concluir (e perde o campo ao voltar): o resumo do dia usa. */
+  agora: Date | null = null
 ): TextoAlterado {
-  const { texto: novo, anteriores } = definirCamposNoTexto(texto, [['status', novoStatus]], idNovo)
+  const campos: CampoNovo[] = [['status', novoStatus]]
+  if (agora) campos.push(['concluida_em', novoStatus === 'concluida' ? dataEHora(agora) : null])
+  const { texto: novo, anteriores } = definirCamposNoTexto(texto, campos, idNovo)
   const anterior = anteriores['status']
   return { texto: novo, statusAnterior: anterior === null ? 'pendente' : lerStatus(anterior) }
 }
@@ -92,7 +97,7 @@ export function mudarStatusDaTarefa(
     pastaDoCofre,
     arquivo,
     (original, id) => {
-      const { texto, statusAnterior } = alterarStatusNoTexto(original, novoStatus, id)
+      const { texto, statusAnterior } = alterarStatusNoTexto(original, novoStatus, id, agora)
       return { texto, valor: statusAnterior }
     },
     agora

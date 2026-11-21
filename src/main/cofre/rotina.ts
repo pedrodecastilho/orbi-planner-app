@@ -306,6 +306,7 @@ export function prepararRotinaDoDia(pastaDoCofre: string, agora = new Date()): R
                 [
                   ['status', 'pendente'],
                   ['pomodoros', '0'],
+                  ['concluida_em', null],
                   ['adiada_ate', null],
                   ['rotina_data', hoje],
                   ['rotina_ordem', String(acao.ordem)]

@@ -11,6 +11,7 @@
   import Editar from './Editar.svelte'
   import TarefaRemovida from './TarefaRemovida.svelte'
   import CofreInacessivel from './CofreInacessivel.svelte'
+  import Resumo from './Resumo.svelte'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
@@ -131,7 +132,14 @@
   let editando = $state(false)
 
   // Com um popup aberto, os atalhos e botões do painel ficam desligados.
-  const popupAberto = $derived(capturando || editando || removida !== null)
+  // Fim do dia: tela cheia com o resumo.
+  let resumindo = $state(false)
+  const popupAberto = $derived(capturando || editando || removida !== null || resumindo)
+
+  function fecharOResumo(): void {
+    resumindo = false
+    void atualizarFila()
+  }
 
   function abrirEdicao(): void {
     if (fila?.atual) editando = true
@@ -342,6 +350,8 @@
   />
 {:else if removida}
   <TarefaRemovida tarefa={removida} aoSeguir={seguirDaRemovida} aoRestaurar={restaurarRemovida} />
+{:else if resumindo}
+  <Resumo aoVoltar={fecharOResumo} />
 {:else}
   <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
   <main class="tela" inert={popupAberto}>
@@ -466,7 +476,12 @@
               Todas as tarefas estão concluídas.
             {/if}
           </p>
-          <button class="o-button o-button--primary" onclick={abrirCaptura}>Capturar tarefa</button>
+          <button class="o-button o-button--primary" onclick={() => (resumindo = true)}>
+            Encerrar o dia
+          </button>
+          <button class="o-button o-button--secondary" onclick={abrirCaptura}>
+            Capturar tarefa
+          </button>
         {:else}
           <p class="o-title">Nada em foco ainda.</p>
           <p class="o-body">Capture uma tarefa para começar.</p>
@@ -486,6 +501,7 @@
       <span class="o-body" class:aviso={erro !== null} role="status">{situacao}</span>
       <div class="links">
         <button class="link" onclick={abrirCaptura}>Capturar tarefa (Ctrl+N)</button>
+        <button class="link" onclick={() => (resumindo = true)}>Encerrar o dia</button>
         <button class="link" onclick={fazerAgora} disabled={fazendo}>Fazer backup agora</button>
       </div>
     </footer>

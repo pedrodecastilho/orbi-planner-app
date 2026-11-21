@@ -136,7 +136,14 @@ describe('mudarStatusDaTarefa (com arquivos de verdade)', () => {
       statusAnterior: 'fazendo'
     })
     expect(readFileSync(join(pasta, 'A.md'), 'utf8')).toBe(
-      nota('---', 'id: t-1', 'status: concluida', '---', 'Minhas anotações importantes.')
+      nota(
+        '---',
+        'id: t-1',
+        'status: concluida',
+        'concluida_em: 2026-11-19T10:00',
+        '---',
+        'Minhas anotações importantes.'
+      )
     )
   })
 
@@ -144,7 +151,14 @@ describe('mudarStatusDaTarefa (com arquivos de verdade)', () => {
     writeFileSync(join(pasta, 'B.md'), nota('---', 'status: pendente', '---', ''))
     mudarStatusDaTarefa(cofre, 'B.md', 'concluida', agora)
     expect(readFileSync(join(pasta, 'B.md'), 'utf8')).toBe(
-      nota('---', 'id: t-20261119-001', 'status: concluida', '---', '')
+      nota(
+        '---',
+        'id: t-20261119-001',
+        'status: concluida',
+        'concluida_em: 2026-11-19T10:00',
+        '---',
+        ''
+      )
     )
   })
 
