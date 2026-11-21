@@ -177,6 +177,7 @@ describe('Relogio (com relógio falso)', () => {
     avisos: EstadoDoRelogio[]
     eventos: EventoDoRelogio[]
     mover: (ms: number) => void
+    passar: (ms: number) => void
   } {
     let agora = T0
     const avisos: EstadoDoRelogio[] = []
@@ -187,7 +188,14 @@ describe('Relogio (com relógio falso)', () => {
       aoAcontecer: (ev) => eventos.push(ev),
       agora: () => agora
     })
-    return { r, avisos, eventos, mover: (ms) => (agora += ms) }
+    // "Passar" o tempo como ele passa de verdade: um passo a cada meio segundo.
+    const passar = (ms: number): void => {
+      for (let falta = ms; falta > 0; falta -= 500) {
+        agora += Math.min(500, falta)
+        r.andar()
+      }
+    }
+    return { r, avisos, eventos, mover: (ms) => (agora += ms), passar }
   }
 
   it('alternar começa o foco e avisa a tela', () => {
@@ -206,13 +214,11 @@ describe('Relogio (com relógio falso)', () => {
   })
 
   it('percorre foco, pausa e espera, avisando só nas mudanças de fase', () => {
-    const { r, avisos, eventos, mover } = criar()
+    const { r, avisos, eventos, passar } = criar()
     r.agir('alternar')
-    mover(25 * MIN)
-    r.andar()
+    passar(25 * MIN)
     expect(r.estadoAtual().fase).toBe('pausa')
-    mover(5 * MIN)
-    r.andar()
+    passar(5 * MIN)
     expect(r.estadoAtual().fase).toBe('espera-volta')
     expect(eventos.map((e) => e.tipo)).toEqual(['fim-do-ciclo', 'fim-da-pausa'])
     r.agir('voltar')
@@ -221,14 +227,11 @@ describe('Relogio (com relógio falso)', () => {
   })
 
   it('"voltar" na espera é o único jeito de recomeçar', () => {
-    const { r, mover } = criar()
+    const { r, passar } = criar()
     r.agir('alternar')
-    mover(25 * MIN)
-    r.andar()
-    mover(60 * MIN)
-    r.andar()
-    mover(600 * MIN)
-    r.andar()
+    passar(25 * MIN)
+    passar(60 * MIN)
+    passar(600 * MIN)
     expect(r.estadoAtual().fase).toBe('espera-volta')
   })
 })

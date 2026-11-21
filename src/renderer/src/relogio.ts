@@ -46,6 +46,15 @@ export function estaSegurado(e: EstadoDoRelogio | null): boolean {
   return e !== null && (e.fase === 'parado' || (e.fase === 'foco' && !e.correndo))
 }
 
+/** A linha de contexto do foco pausado: "Pausado por você" ou, se o computador dormiu, "Relógio pausado". */
+export function contextoDoFocoPausado(e: EstadoDoRelogio): string {
+  return e.pausadoPor === 'sono' ? 'Relógio pausado' : 'Pausado por você'
+}
+
+/** O aviso quando o computador dormiu durante o foco (fato, depois ação). */
+export const AVISO_DE_SONO =
+  'O computador dormiu durante o foco. O relógio está pausado e o sono não conta como pomodoro.'
+
 /** Título da tela de pausa. */
 export function contextoDaPausa(e: EstadoDoRelogio): string {
   return e.fase === 'espera-volta'
