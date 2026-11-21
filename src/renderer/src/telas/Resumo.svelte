@@ -1,0 +1,144 @@
+<!--
+  Fim do dia: mostra o resumo de hoje e, com "Encerrar o dia", grava o Diário (Orbi/Diario/).
+  Ver o resumo não grava nada; encerrar de novo reescreve só o bloco que o Orbi escreve.
+-->
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import {
+    frasesDoResumo,
+    frasesDosLembretes,
+    type ResultadoDoEncerramento,
+    type ResumoDoDia
+  } from '../../../shared/resumo'
+
+  interface Props {
+    aoVoltar: () => void
+  }
+  let { aoVoltar }: Props = $props()
+
+  let resumo = $state<ResumoDoDia | null>(null)
+  let erro = $state<string | null>(null)
+  let ocupado = $state(false)
+  // Preenchido depois de encerrar: o arquivo do Diário.
+  let gravadoEm = $state<string | null>(null)
+
+  onMount(() => {
+    void window.api.resumoDoDia().then((r) => {
+      if (r.ok) resumo = r.resumo
+      else erro = r.erro
+    })
+  })
+
+  async function encerrar(): Promise<void> {
+    ocupado = true
+    erro = null
+    const r: ResultadoDoEncerramento = await window.api.encerrarODia()
+    if (r.ok) {
+      resumo = r.resumo
+      gravadoEm = r.arquivo
+    } else {
+      erro = r.erro
+    }
+    ocupado = false
+  }
+
+  const lembretes = $derived(resumo ? frasesDosLembretes(resumo.lembretes) : '')
+</script>
+
+<main class="tela">
+  <div class="miolo">
+    <p class="o-context">{gravadoEm ? 'Dia encerrado' : 'Fim do dia'}</p>
+    {#if resumo}
+      <h1 class="o-title">{frasesDoResumo(resumo)}</h1>
+      {#if lembretes !== ''}
+        <p class="o-body">Lembretes feitos: {lembretes}.</p>
+      {/if}
+      {#if resumo.concluidas.length > 0}
+        <ul class="lista">
+          {#each resumo.concluidas as t (t.arquivo)}
+            <li><span class="nome">{t.titulo}</span><span class="hora">{t.hora}</span></li>
+          {/each}
+        </ul>
+      {/if}
+      {#if gravadoEm}
+        <p class="o-body">Gravei o resumo no Diário: {gravadoEm}.</p>
+      {/if}
+    {:else if !erro}
+      <p class="o-body">Calculando…</p>
+    {/if}
+    {#if erro}
+      <p class="o-body erro" role="alert">{erro}</p>
+    {/if}
+  </div>
+
+  <div class="botoes">
+    {#if !gravadoEm}
+      <button class="o-button o-button--primary" onclick={encerrar} disabled={ocupado || !resumo}>
+        Encerrar o dia
+      </button>
+    {/if}
+    <button
+      class="o-button"
+      class:o-button--secondary={!gravadoEm}
+      class:o-button--primary={gravadoEm}
+      onclick={aoVoltar}
+      disabled={ocupado}
+    >
+      {gravadoEm ? 'Voltar' : 'Voltar sem encerrar'}
+    </button>
+  </div>
+</main>
+
+<style>
+  .tela {
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--space-8);
+    display: flex;
+    flex-direction: column;
+  }
+  .miolo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .lista li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--size-field);
+    align-items: center;
+    border-bottom: var(--border-width) solid var(--color-line);
+  }
+  .nome {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hora {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--color-text-muted);
+  }
+  .erro {
+    color: var(--color-alert);
+  }
+  .botoes {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .botoes :global(.o-button) {
+    width: 100%;
+  }
+</style>

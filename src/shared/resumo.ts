@@ -1,0 +1,57 @@
+// O resumo do dia: o que a tela mostra no "Encerrar o dia" e o que vai para o Diário.
+
+export interface TarefaConcluida {
+  titulo: string
+  /** Nome do arquivo da nota (com `.md`, e `Rotinas/` se for da rotina). */
+  arquivo: string
+  /** HH:MM em que foi concluída. */
+  hora: string
+}
+
+export interface ResumoDoDia {
+  /** AAAA-MM-DD */
+  dia: string
+  concluidas: TarefaConcluida[]
+  /** Tarefas deixadas para depois que ainda estão fora da fila. */
+  adiadas: number
+  pomodoros: number
+  focoMinutos: number
+  /** Quantas vezes cada lembrete foi marcado como Feito no dia. */
+  lembretes: Record<string, number>
+}
+
+export type ResultadoDoResumo = { ok: true; resumo: ResumoDoDia } | { ok: false; erro: string }
+
+export type ResultadoDoEncerramento =
+  { ok: true; resumo: ResumoDoDia; arquivo: string } | { ok: false; erro: string }
+
+/** 175 -> "2 h 55 min"; 25 -> "25 min"; 120 -> "2 h". */
+export function descreverFoco(minutos: number): string {
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+function plural(n: number, um: string, varios: string): string {
+  return n === 1 ? `${n} ${um}` : `${n} ${varios}`
+}
+
+/** "5 voltas fechadas, 1 adiada, 7 pomodoros (2 h 55 min de foco)." */
+export function frasesDoResumo(r: ResumoDoDia): string {
+  const partes = [
+    plural(r.concluidas.length, 'volta fechada', 'voltas fechadas'),
+    plural(r.adiadas, 'adiada', 'adiadas'),
+    r.pomodoros > 0
+      ? `${plural(r.pomodoros, 'pomodoro', 'pomodoros')} (${descreverFoco(r.focoMinutos)} de foco)`
+      : '0 pomodoros'
+  ]
+  return `${partes.join(', ')}.`
+}
+
+/** "Água: 5, Almoço: 1" (vazio se não houve lembretes feitos). */
+export function frasesDosLembretes(lembretes: Record<string, number>): string {
+  return Object.entries(lembretes)
+    .map(([titulo, vezes]) => `${titulo}: ${vezes}`)
+    .join(', ')
+}

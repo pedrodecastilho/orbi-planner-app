@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
+import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
   EstadoInicial,
   FilaDeFoco,
@@ -72,7 +73,9 @@ const api = {
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
-  fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup')
+  fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
+  resumoDoDia: (): Promise<ResultadoDoResumo> => ipcRenderer.invoke('resumo-do-dia'),
+  encerrarODia: (): Promise<ResultadoDoEncerramento> => ipcRenderer.invoke('encerrar-o-dia')
 }
 
 contextBridge.exposeInMainWorld('api', api)
