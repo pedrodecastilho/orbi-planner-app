@@ -53,6 +53,9 @@
       {#if lembretes !== ''}
         <p class="o-body">Lembretes feitos: {lembretes}.</p>
       {/if}
+      {#if resumo.backupFalhou}
+        <p class="o-body">O backup de hoje falhou e ainda não foi refeito.</p>
+      {/if}
       {#if resumo.concluidas.length > 0}
         <ul class="lista">
           {#each resumo.concluidas as t (t.arquivo)}

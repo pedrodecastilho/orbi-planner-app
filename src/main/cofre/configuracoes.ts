@@ -113,3 +113,38 @@ export function salvarConfiguracoes(
     return { ok: false, erro: 'Não consegui gravar as configurações.' }
   }
 }
+
+/**
+ * Os campos de Configuracoes.md com valor inválido (o Orbi usa o padrão no lugar). Se o cabeçalho
+ * inteiro está quebrado, devolve ["cabeçalho"]. Campo ausente não é problema: vale o padrão.
+ */
+export function camposInvalidosDoTexto(texto: string): string[] {
+  const bloco = separarFrontmatter(texto)
+  if (bloco === null) return []
+  let campos: Record<string, unknown>
+  try {
+    const lido: unknown = parse(bloco)
+    if (lido === null || lido === undefined) return []
+    if (typeof lido !== 'object' || Array.isArray(lido)) return ['cabeçalho']
+    campos = lido as Record<string, unknown>
+  } catch {
+    return ['cabeçalho']
+  }
+  const invalidos: string[] = []
+  for (const [campo, chave] of Object.entries(CHAVES) as Array<[keyof Configuracoes, string]>) {
+    if (!(chave in campos)) continue
+    if (!conferirPedido({ [campo]: campos[chave] }).ok) invalidos.push(chave)
+  }
+  return invalidos
+}
+
+/** Os campos inválidos do Configuracoes.md do cofre (vazio se está tudo certo ou não há arquivo). */
+export function camposInvalidos(pastaDoCofre: string | null): string[] {
+  if (!pastaDoCofre) return []
+  try {
+    const arquivo = caminhoDasConfiguracoes(pastaDoCofre)
+    return existsSync(arquivo) ? camposInvalidosDoTexto(readFileSync(arquivo, 'utf8')) : []
+  } catch {
+    return []
+  }
+}

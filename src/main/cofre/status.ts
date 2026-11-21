@@ -40,6 +40,11 @@ export function alterarStatusNoTexto(
 
 export { nomeDeNotaValido }
 
+/** Espera um instante (síncrono; só para as tentativas de gravação). */
+function esperar(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
 export type ResultadoDaNota<T> = { ok: true; valor: T } | { ok: false; erro: string }
 
 /**
@@ -79,6 +84,11 @@ export function atualizarNota<T>(
       if (readFileSync(caminho, 'utf8') !== original) continue
       writeFileSync(caminho, texto, 'utf8')
     } catch {
+      // O arquivo pode estar preso por um instante (Obsidian, antivírus): tenta de novo, até 3 vezes.
+      if (tentativa < 2) {
+        esperar(150)
+        continue
+      }
       return { ok: false, erro: 'Não consegui gravar a tarefa.' }
     }
     return { ok: true, valor }
