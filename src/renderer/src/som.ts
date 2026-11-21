@@ -3,10 +3,12 @@
 
 import fimDoFoco from './assets/sons/orbi-fim-do-foco.wav?url'
 import fimDaPausa from './assets/sons/orbi-fim-da-pausa.wav?url'
+import lembrete from './assets/sons/orbi-lembrete.wav?url'
 
 const SONS: Record<string, string> = {
   'fim-do-foco': fimDoFoco,
-  'fim-da-pausa': fimDaPausa
+  'fim-da-pausa': fimDaPausa,
+  lembrete
 }
 
 export const VOLUME_PADRAO = 0.6

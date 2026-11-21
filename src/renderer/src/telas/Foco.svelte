@@ -12,6 +12,7 @@
   import TarefaRemovida from './TarefaRemovida.svelte'
   import CofreInacessivel from './CofreInacessivel.svelte'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import {
     AVISO_DE_SONO,
@@ -83,6 +84,13 @@
     removida = null
     await atualizarFila()
     return null
+  }
+
+  // ---- Lembretes de horário fixo (almoço, lanche): esperam Feito ou Adiar ----
+  let lembretes = $state<LembreteAtivo[]>([])
+
+  function responderAoLembrete(id: string, resposta: RespostaAoLembrete): void {
+    void window.api.responderAoLembrete(id, resposta).then((ativos) => (lembretes = ativos))
   }
 
   // ---- Aviso na faixa de cima: "Concluída: ..." com Desfazer (6 s) ou informativo (10 s) ----
@@ -280,12 +288,15 @@
     void atualizarFila()
     void window.api.backupDoDia().then(aplicar)
     void window.api.lerRelogio().then((e) => (relogio = e))
+    void window.api.lerLembretesAtivos().then((ativos) => (lembretes = ativos))
+    const pararLembretes = window.api.aoMudarOsLembretes((ativos) => (lembretes = ativos))
     const parar = window.api.aoMudarORelogio((e) => (relogio = e))
     const pararSono = window.api.aoDormirORelogio(() => mostrarAviso({ texto: AVISO_DE_SONO }, 10))
     const intervalo = setInterval(() => (agoraMs = Date.now()), 250)
     window.addEventListener('focus', aoVoltarAoFoco)
     return () => {
       parar()
+      pararLembretes()
       pararSono()
       clearInterval(intervalo)
       window.removeEventListener('focus', aoVoltarAoFoco)
@@ -334,6 +345,31 @@
 {:else}
   <!-- `inert`: com o popup aberto, nada do painel atrás recebe foco nem é lido pelo leitor de tela. -->
   <main class="tela" inert={popupAberto}>
+    {#if lembretes.length > 0}
+      {@const lembrete = lembretes[0]}
+      <div class="o-banner faixa lembrete" role="alert">
+        <span
+          class="o-chip"
+          class:o-chip--hydrate={lembrete.categoria === 'agua'}
+          class:o-chip--pause={lembrete.categoria !== 'agua'}
+        >
+          {lembrete.titulo}
+        </span>
+        <span class="hora">
+          São {lembrete.hora}.{lembretes.length > 1 ? ` (+${lembretes.length - 1})` : ''}
+        </span>
+        <div class="o-banner__actions">
+          <button class="link" onclick={() => responderAoLembrete(lembrete.id, 'feito')}>
+            Feito
+          </button>
+          {#if lembrete.podeAdiar}
+            <button class="link" onclick={() => responderAoLembrete(lembrete.id, 'adiar')}>
+              Adiar 10 min
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
     {#if aviso}
       <div class="o-banner faixa" role="status">
         <span>{aviso.texto}</span>
@@ -529,6 +565,12 @@
   .links {
     display: flex;
     gap: var(--space-4);
+  }
+  .lembrete {
+    flex-wrap: wrap;
+  }
+  .lembrete .hora {
+    flex: 1;
   }
   .leitura {
     font-size: 12px;

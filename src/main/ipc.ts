@@ -39,6 +39,9 @@ import { naoPerturbarLigado } from './sistema/naoPerturbar'
 import { somarPomodoro } from './cofre/pomodoros'
 import { atualizarModeloAntigoDosLembretes, lerLembretesDoCofre } from './lembretes/formato'
 import { ControleDeRecorrentes } from './lembretes/recorrentes'
+import { ControleDeFixos } from './lembretes/fixos'
+import { registrarLembreteFeito } from './cofre/diario'
+import type { LembreteAtivo } from '../shared/lembretes'
 import { nomeDeNotaValido } from './cofre/caminhos'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
 
@@ -64,6 +67,7 @@ function ehPasta(caminho: string): boolean {
 
 export function registrarPedidos(): void {
   registrarORelogio()
+  registrarOsLembretesFixos()
 
   // Ao abrir: já existe um cofre escolhido e pronto? Se não, qual pasta sugerir?
   ipcMain.handle('estado-inicial', (): EstadoInicial => {
@@ -301,7 +305,7 @@ function mostrarAJanela(): void {
 
 // Notificação do Windows SEM o som do Windows (`silent`) e, em seguida, o som do Orbi, que a tela
 // toca. Com o "Não perturbe" ligado não há som (o visual continua; o Windows decide se mostra).
-async function avisarDoFimDaFase(aviso: Aviso): Promise<void> {
+async function notificarETocar(aviso: Aviso): Promise<void> {
   if (Notification.isSupported()) {
     const notificacao = new Notification({ title: aviso.titulo, body: aviso.texto, silent: true })
     notificacao.on('click', mostrarAJanela)
@@ -348,7 +352,7 @@ function registrarORelogio(): void {
         tarefaEmFoco?.titulo ?? null,
         estado.lembretes
       )
-      void avisarDoFimDaFase(aviso)
+      void notificarETocar(aviso)
       // No fim de cada ciclo de foco (não da pausa), soma 1 pomodoro na tarefa que estava em foco.
       if (evento.tipo === 'fim-do-ciclo' && tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
     }
@@ -371,4 +375,57 @@ function registrarORelogio(): void {
     if (acao === 'alternar' || acao === 'voltar') relogio.agir(acao)
     return relogio.estadoAtual()
   })
+}
+
+// Lembretes de horário fixo (almoço, lanche): avisam na hora, sem esperar a pausa do Pomodoro.
+// Aparecem na janela com Feito e Adiar 10 min; o Windows mostra a notificação (sem som do Windows).
+function registrarOsLembretesFixos(): void {
+  const fixos = new ControleDeFixos()
+
+  const avisarATela = (): void => {
+    const ativos = fixos.ativos()
+    for (const janela of BrowserWindow.getAllWindows()) {
+      if (!janela.isDestroyed()) janela.webContents.send('lembretes-mudaram', ativos)
+    }
+  }
+
+  const passo = (): void => {
+    const agora = new Date()
+    let mudou = fixos.expirar(agora)
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (cofre) {
+      const novos = fixos.verificar(lerLembretesDoCofre(cofre), agora)
+      for (const lembrete of novos) {
+        void notificarETocar({
+          titulo: lembrete.titulo,
+          texto: `São ${lembrete.hora}.`,
+          som: 'lembrete'
+        })
+      }
+      if (novos.length > 0) mudou = true
+    }
+    if (mudou) avisarATela()
+  }
+
+  const intervalo = setInterval(passo, 10_000)
+  app.on('before-quit', () => clearInterval(intervalo))
+
+  ipcMain.handle('lembretes-ativos', (): LembreteAtivo[] => fixos.ativos())
+
+  // Feito grava no diário do dia (antes, garante o backup); Adiar volta em 10 minutos, uma vez.
+  ipcMain.handle(
+    'lembrete-responder',
+    async (_evento, id: unknown, resposta: unknown): Promise<LembreteAtivo[]> => {
+      if (typeof id === 'string' && (resposta === 'feito' || resposta === 'adiar')) {
+        const resultado = fixos.responder(id, resposta, new Date())
+        const cofre = lerCofreEscolhido(app.getPath('userData'))
+        if (resultado?.resultado === 'feito' && cofre) {
+          await executarBackup(false)
+          registrarLembreteFeito(cofre, resultado.titulo)
+        }
+        avisarATela()
+      }
+      return fixos.ativos()
+    }
+  )
 }

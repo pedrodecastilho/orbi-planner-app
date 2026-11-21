@@ -3,6 +3,7 @@
 
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
+import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
 import type {
   EstadoInicial,
   FilaDeFoco,
@@ -48,6 +49,15 @@ const api = {
     const ouvinte = (): void => quandoDormir()
     ipcRenderer.on('relogio-dormiu', ouvinte)
     return () => ipcRenderer.removeListener('relogio-dormiu', ouvinte)
+  },
+  lerLembretesAtivos: (): Promise<LembreteAtivo[]> => ipcRenderer.invoke('lembretes-ativos'),
+  responderAoLembrete: (id: string, resposta: RespostaAoLembrete): Promise<LembreteAtivo[]> =>
+    ipcRenderer.invoke('lembrete-responder', id, resposta),
+  /** Os lembretes de horário fixo que esperam resposta mudaram. Devolve uma função que desfaz o aviso. */
+  aoMudarOsLembretes: (quandoMudar: (ativos: LembreteAtivo[]) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, ativos: LembreteAtivo[]): void => quandoMudar(ativos)
+    ipcRenderer.on('lembretes-mudaram', ouvinte)
+    return () => ipcRenderer.removeListener('lembretes-mudaram', ouvinte)
   },
   informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
     ipcRenderer.invoke('tarefa-em-foco', tarefa),

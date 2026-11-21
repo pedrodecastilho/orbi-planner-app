@@ -34,3 +34,17 @@ export function fraseDaPausaComLembretes(lembretes: LembreteDaPausa[]): string {
   if (alongar || lembretes.length === 0) return 'Hora de uma pausa. Levante e alongue.'
   return outros.length > 0 ? 'Hora de uma pausa. Veja os lembretes abaixo.' : ''
 }
+
+/** Um lembrete de horário fixo que está na tela esperando a resposta (Feito ou Adiar). */
+export interface LembreteAtivo {
+  /** Identifica a ocorrência de hoje; é o que a tela devolve ao responder. */
+  id: string
+  titulo: string
+  categoria: CategoriaDoLembrete
+  /** A hora marcada, "12:00". */
+  hora: string
+  /** Pode adiar? (Só uma vez: depois do adiamento, só Feito.) */
+  podeAdiar: boolean
+}
+
+export type RespostaAoLembrete = 'feito' | 'adiar'
