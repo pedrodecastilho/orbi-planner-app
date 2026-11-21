@@ -172,3 +172,16 @@ export function gravarFimDoDia(
 ): boolean {
   return atualizarDiario(pastaDoCofre, resumo.dia, (atual) => comFimDoDia(atual, resumo, modo))
 }
+
+/** O diário já foi encerrado (manual ou automaticamente)? */
+export function diarioEncerrado(texto: string): boolean {
+  const bloco = separarFrontmatter(texto)
+  if (bloco === null) return false
+  try {
+    const campos: unknown = parse(bloco)
+    const valor = (campos as Record<string, unknown> | null)?.['encerrado']
+    return typeof valor === 'string' && valor.trim() !== ''
+  } catch {
+    return false
+  }
+}

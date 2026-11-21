@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
+import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
   EstadoInicial,
@@ -59,6 +60,15 @@ const api = {
     const ouvinte = (_evento: unknown, ativos: LembreteAtivo[]): void => quandoMudar(ativos)
     ipcRenderer.on('lembretes-mudaram', ouvinte)
     return () => ipcRenderer.removeListener('lembretes-mudaram', ouvinte)
+  },
+  lerFimDoDiaAtivo: (): Promise<AvisoDoFimDoDia | null> => ipcRenderer.invoke('fim-do-dia-ativo'),
+  responderAoFimDoDia: (resposta: 'encerrar' | 'depois'): Promise<AvisoDoFimDoDia | null> =>
+    ipcRenderer.invoke('fim-do-dia-responder', resposta),
+  /** O lembrete do fim do dia apareceu ou saiu. Devolve uma função que desfaz o aviso. */
+  aoMudarOFimDoDia: (quandoMudar: (aviso: AvisoDoFimDoDia | null) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, aviso: AvisoDoFimDoDia | null): void => quandoMudar(aviso)
+    ipcRenderer.on('fim-do-dia-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('fim-do-dia-mudou', ouvinte)
   },
   informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
     ipcRenderer.invoke('tarefa-em-foco', tarefa),

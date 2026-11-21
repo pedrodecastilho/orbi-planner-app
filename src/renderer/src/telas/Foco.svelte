@@ -13,6 +13,7 @@
   import CofreInacessivel from './CofreInacessivel.svelte'
   import Resumo from './Resumo.svelte'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import type { AvisoDoFimDoDia } from '../../../shared/resumo'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import {
@@ -92,6 +93,14 @@
 
   function responderAoLembrete(id: string, resposta: RespostaAoLembrete): void {
     void window.api.responderAoLembrete(id, resposta).then((ativos) => (lembretes = ativos))
+  }
+
+  // ---- Lembrete do fim do dia: "Quer encerrar o dia?" ----
+  let fimDoDia = $state<AvisoDoFimDoDia | null>(null)
+
+  function responderAoFimDoDia(resposta: 'encerrar' | 'depois'): void {
+    void window.api.responderAoFimDoDia(resposta).then((aviso) => (fimDoDia = aviso))
+    if (resposta === 'encerrar') resumindo = true
   }
 
   // ---- Aviso na faixa de cima: "Concluída: ..." com Desfazer (6 s) ou informativo (10 s) ----
@@ -298,6 +307,8 @@
     void window.api.lerRelogio().then((e) => (relogio = e))
     void window.api.lerLembretesAtivos().then((ativos) => (lembretes = ativos))
     const pararLembretes = window.api.aoMudarOsLembretes((ativos) => (lembretes = ativos))
+    void window.api.lerFimDoDiaAtivo().then((a) => (fimDoDia = a))
+    const pararFimDoDia = window.api.aoMudarOFimDoDia((a) => (fimDoDia = a))
     const parar = window.api.aoMudarORelogio((e) => (relogio = e))
     const pararSono = window.api.aoDormirORelogio(() => mostrarAviso({ texto: AVISO_DE_SONO }, 10))
     const intervalo = setInterval(() => (agoraMs = Date.now()), 250)
@@ -305,6 +316,7 @@
     return () => {
       parar()
       pararLembretes()
+      pararFimDoDia()
       pararSono()
       clearInterval(intervalo)
       window.removeEventListener('focus', aoVoltarAoFoco)
@@ -376,6 +388,18 @@
             <button class="link" onclick={() => responderAoLembrete(lembrete.id, 'adiar')}>
               Adiar 10 min
             </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+    {#if fimDoDia}
+      <div class="o-banner faixa lembrete" role="alert">
+        <span class="o-chip o-chip--pause">Fim do dia</span>
+        <span class="hora">Quer encerrar o dia?</span>
+        <div class="o-banner__actions">
+          <button class="link" onclick={() => responderAoFimDoDia('encerrar')}>Encerrar</button>
+          {#if fimDoDia.podeAdiar}
+            <button class="link" onclick={() => responderAoFimDoDia('depois')}>Mais tarde</button>
           {/if}
         </div>
       </div>
