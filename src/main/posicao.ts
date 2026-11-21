@@ -1,0 +1,58 @@
+// Lembrar onde você deixou a janela. A posição fica num arquivo da pasta de dados do app
+// (janela.json), fora do cofre. Só a posição: o tamanho é sempre o do design (360 x 560 ou a barra).
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export interface Posicao {
+  x: number
+  y: number
+}
+
+export interface Area {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** A posição lida do arquivo, ou null se não há ou está estranha. */
+export function lerPosicao(pastaDeDados: string): Posicao | null {
+  const arquivo = join(pastaDeDados, 'janela.json')
+  if (!existsSync(arquivo)) return null
+  try {
+    const lido: unknown = JSON.parse(readFileSync(arquivo, 'utf8'))
+    const p = lido as { x?: unknown; y?: unknown } | null
+    return p && Number.isInteger(p.x) && Number.isInteger(p.y)
+      ? { x: p.x as number, y: p.y as number }
+      : null
+  } catch {
+    return null
+  }
+}
+
+export function gravarPosicao(pastaDeDados: string, posicao: Posicao): void {
+  try {
+    mkdirSync(pastaDeDados, { recursive: true })
+    writeFileSync(join(pastaDeDados, 'janela.json'), JSON.stringify(posicao), 'utf8')
+  } catch {
+    // não conseguir lembrar a posição não atrapalha nada
+  }
+}
+
+/**
+ * A posição só vale se a janela (largura x altura) ainda aparece numa tela: o monitor onde ela
+ * estava pode ter sido desligado. Exige que pelo menos 100 x 40 pixels da janela estejam à vista.
+ */
+export function posicaoVisivel(
+  posicao: Posicao,
+  largura: number,
+  altura: number,
+  areas: Area[]
+): boolean {
+  return areas.some((a) => {
+    const w = Math.min(posicao.x + largura, a.x + a.width) - Math.max(posicao.x, a.x)
+    const h = Math.min(posicao.y + altura, a.y + a.height) - Math.max(posicao.y, a.y)
+    return w >= 100 && h >= 40
+  })
+}

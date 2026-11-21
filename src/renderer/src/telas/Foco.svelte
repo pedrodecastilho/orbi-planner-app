@@ -13,6 +13,8 @@
   import CofreInacessivel from './CofreInacessivel.svelte'
   import Resumo from './Resumo.svelte'
   import Configuracoes from './Configuracoes.svelte'
+  import Compacta from './Compacta.svelte'
+  import type { ComandoDaBandeja } from '../../../shared/bandeja'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import type { AvisoDoFimDoDia } from '../../../shared/resumo'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
@@ -270,7 +272,10 @@
       }
       return
     }
-    if (evento.ctrlKey && evento.key === ',') {
+    if (evento.ctrlKey && evento.key.toLowerCase() === 'm') {
+      evento.preventDefault()
+      alternarCompacto()
+    } else if (evento.ctrlKey && evento.key === ',') {
       evento.preventDefault()
       configurando = true
     } else if (evento.ctrlKey && evento.key.toLowerCase() === 'n') {
@@ -287,6 +292,50 @@
       void pular()
     }
   }
+
+  // ---- Barra compacta e menu da bandeja ----
+  // A janela vira uma barra de 56 px (Ctrl+M, clique na barra, ou 1 s depois de perder o foco, se
+  // estiver ligado nas Configurações). Quem muda o tamanho é o processo principal.
+  let compacto = $state(false)
+  let recolherAoSair = $state(true)
+  let esperandoParaRecolher: ReturnType<typeof setTimeout> | undefined
+
+  function alternarCompacto(): void {
+    void window.api.definirCompacto(!compacto)
+  }
+
+  function aoPerderOFoco(): void {
+    clearTimeout(esperandoParaRecolher)
+    if (!recolherAoSair) return
+    esperandoParaRecolher = setTimeout(() => {
+      // Não encolhe com um popup aberto, uma ação em andamento ou uma tela que pede decisão.
+      const bloqueado = popupAberto || ocupado || !fila?.cofreAcessivel || removida !== null
+      if (!document.hasFocus() && !bloqueado) void window.api.definirCompacto(true)
+    }, 1000)
+  }
+
+  function aoGanharOFoco(): void {
+    clearTimeout(esperandoParaRecolher)
+  }
+
+  function aoReceberComando(comando: ComandoDaBandeja): void {
+    if (comando === 'concluir') void concluir()
+    else if (comando === 'capturar') abrirCaptura()
+    else if (comando === 'resumo') resumindo = true
+    else configurando = true
+  }
+
+  // O que a barra compacta mostra.
+  const textoDaBarra = $derived(
+    relogio && estaNaPausa(relogio) ? 'Pausa' : (fila?.atual?.titulo ?? 'Nada em foco')
+  )
+
+  // Relê "recolher ao sair" quando você volta das Configurações (e ao abrir).
+  $effect(() => {
+    if (!configurando) {
+      void window.api.lerConfiguracoes().then((c) => (recolherAoSair = c.recolherAoPerderOFoco))
+    }
+  })
 
   // ---- Backup do dia (a tela de Configurações mostra o último e faz um novo) ----
   let erro = $state<string | null>(null)
@@ -310,6 +359,11 @@
     void window.api.lerLembretesAtivos().then((ativos) => (lembretes = ativos))
     const pararLembretes = window.api.aoMudarOsLembretes((ativos) => (lembretes = ativos))
     void window.api.lerFimDoDiaAtivo().then((a) => (fimDoDia = a))
+    void window.api.lerCompacto().then((c) => (compacto = c))
+    const pararCompacto = window.api.aoMudarOCompacto((c) => (compacto = c))
+    const pararComandos = window.api.aoReceberComando(aoReceberComando)
+    window.addEventListener('blur', aoPerderOFoco)
+    window.addEventListener('focus', aoGanharOFoco)
     const pararFimDoDia = window.api.aoMudarOFimDoDia((a) => (fimDoDia = a))
     const parar = window.api.aoMudarORelogio((e) => (relogio = e))
     const pararSono = window.api.aoDormirORelogio(() => mostrarAviso({ texto: AVISO_DE_SONO }, 10))
@@ -319,6 +373,11 @@
       parar()
       pararLembretes()
       pararFimDoDia()
+      pararCompacto()
+      pararComandos()
+      window.removeEventListener('blur', aoPerderOFoco)
+      window.removeEventListener('focus', aoGanharOFoco)
+      clearTimeout(esperandoParaRecolher)
       pararSono()
       clearInterval(intervalo)
       window.removeEventListener('focus', aoVoltarAoFoco)
@@ -347,7 +406,19 @@
 
 <svelte:window onkeydown={aoTeclar} onkeyup={aoSoltarTecla} />
 
-{#if fila && !fila.cofreAcessivel}
+{#if compacto}
+  <Compacta
+    texto={textoDaBarra}
+    tempo={formatarTempo(relogio ? restanteAgora(relogio, agoraMs) : 0)}
+    progresso={relogio ? calcularProgresso(relogio, agoraMs) : 0}
+    pausa={relogio ? estaNaPausa(relogio) : false}
+    {segurado}
+    temAviso={lembretes.length > 0 || fimDoDia !== null}
+    podeConcluir={!!fila?.atual && !(relogio && estaNaPausa(relogio))}
+    aoConcluir={() => void concluir()}
+    aoExpandir={() => void window.api.definirCompacto(false)}
+  />
+{:else if fila && !fila.cofreAcessivel}
   <CofreInacessivel
     caminho={fila.cofre}
     aoTentarDeNovo={() => atualizarFila()}
