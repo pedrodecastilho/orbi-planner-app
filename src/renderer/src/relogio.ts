@@ -1,6 +1,7 @@
 // Textos e contas do relógio na tela. Fica separado dos componentes para ser testado sem abrir o app.
 
 import type { EstadoDoRelogio } from '../../shared/relogio'
+import { fraseDaPausaComLembretes } from '../../shared/lembretes'
 
 /** "25:00", "04:12": minutos e segundos, arredondando para cima (o relógio mostra 00:01 até acabar). */
 export function formatarTempo(ms: number): string {
@@ -69,7 +70,7 @@ export function fraseDaPausa(e: EstadoDoRelogio): string {
   if (e.fase === 'espera-volta') return 'Pronto para voltar?'
   if (e.fase === 'pausa-longa')
     return `Quatro ciclos concluídos. Descanse ${e.minutosDaFase} minutos.`
-  return 'Hora de uma pausa. Levante e alongue.'
+  return fraseDaPausaComLembretes(e.lembretes) || 'Hora de uma pausa.'
 }
 
 /** A linha de baixo da tela de pausa: a que horas ela termina, ou o que vem depois. */

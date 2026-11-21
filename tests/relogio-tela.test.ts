@@ -23,6 +23,7 @@ function estado(parcial: Partial<EstadoDoRelogio>): EstadoDoRelogio {
     duracaoMs: 25 * 60_000,
     minutosDaFase: 25,
     pausadoPor: null,
+    lembretes: [],
     ...parcial
   }
 }

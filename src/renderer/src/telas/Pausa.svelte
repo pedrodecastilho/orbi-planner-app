@@ -36,9 +36,20 @@
     pausa
   />
   <p class="o-task">{fraseDaPausa(relogio)}</p>
-  {#if depois}
+  {#if depois || relogio.lembretes.length > 0}
     <div class="o-chips">
-      <span class="o-chip o-chip--pause">Depois: {depois}</span>
+      {#each relogio.lembretes as lembrete (lembrete.titulo)}
+        <span
+          class="o-chip"
+          class:o-chip--hydrate={lembrete.categoria === 'agua'}
+          class:o-chip--pause={lembrete.categoria !== 'agua'}
+        >
+          {lembrete.titulo}
+        </span>
+      {/each}
+      {#if depois}
+        <span class="o-chip o-chip--pause">Depois: {depois}</span>
+      {/if}
     </div>
   {/if}
   <div class="o-actions">
@@ -59,11 +70,15 @@
     flex: 1;
     min-height: 0;
     justify-content: center;
-    gap: var(--space-4);
-    padding-bottom: var(--space-4);
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
     overflow-y: auto;
   }
   .pausa .o-next {
     margin-top: 0;
+  }
+  /* Com vários lembretes as etiquetas passam para a linha de baixo: aproxima as linhas. */
+  .pausa :global(.o-chips) {
+    row-gap: var(--space-1);
   }
 </style>

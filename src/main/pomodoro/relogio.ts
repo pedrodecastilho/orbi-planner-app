@@ -3,6 +3,7 @@
 // o que fazer quando algo muda. Assim os testes usam um relógio falso.
 
 import type { AcaoDoRelogio, EstadoDoRelogio } from '../../shared/relogio'
+import type { LembreteDaPausa } from '../../shared/lembretes'
 import {
   alternar,
   atualizarConfiguracao,
@@ -27,6 +28,8 @@ export interface OpcoesDoRelogio {
   aoAcontecer: (evento: EventoDoRelogio, estado: EstadoDoRelogio) => void
   /** O computador dormiu durante o foco e o relógio foi pausado. */
   aoDormir?: () => void
+  /** Os lembretes recorrentes vencidos que devem aparecer na pausa que está começando. */
+  lembretesDaPausa?: () => LembreteDaPausa[]
   /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
   agora?: () => number
 }
@@ -41,7 +44,8 @@ function iguais(a: EstadoDoRelogio, b: EstadoDoRelogio): boolean {
     a.restanteMs === b.restanteMs &&
     a.duracaoMs === b.duracaoMs &&
     a.minutosDaFase === b.minutosDaFase &&
-    a.pausadoPor === b.pausadoPor
+    a.pausadoPor === b.pausadoPor &&
+    JSON.stringify(a.lembretes) === JSON.stringify(b.lembretes)
   )
 }
 
@@ -104,7 +108,13 @@ export class Relogio {
     }
     this.ultimoPasso = agora
 
-    const { estado, evento } = avancar(atualizarConfiguracao(this.estado, config), config, agora)
+    const avancou = avancar(atualizarConfiguracao(this.estado, config), config, agora)
+    let estado = avancou.estado
+    const evento = avancou.evento
+    // A pausa que começa traz os lembretes recorrentes que venceram (água, alongar).
+    if (evento?.tipo === 'fim-do-ciclo') {
+      estado = { ...estado, lembretes: this.opcoes.lembretesDaPausa?.() ?? [] }
+    }
     this.mudar(estado)
     if (evento) this.opcoes.aoAcontecer(evento, estado)
   }

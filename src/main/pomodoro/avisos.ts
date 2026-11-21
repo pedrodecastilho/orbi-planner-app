@@ -2,6 +2,7 @@
 // quem mostra a notificação e toca o som é o processo principal (ipc.ts).
 // Tom do companheiro sereno: fato, depois ação; sem exclamação e sem cobrança.
 
+import { fraseDaPausaComLembretes, type LembreteDaPausa } from '../../shared/lembretes'
 import type { EventoDoRelogio } from './motor'
 
 export type NomeDoSom = 'fim-do-foco' | 'fim-da-pausa'
@@ -15,11 +16,13 @@ export interface Aviso {
 /**
  * @param minutosDaPausa  duração da pausa que começou (para o texto da pausa longa)
  * @param depois          título da tarefa que vem depois da pausa, se houver
+ * @param lembretes       lembretes recorrentes que venceram e aparecem nesta pausa
  */
 export function descreverAviso(
   evento: EventoDoRelogio,
   minutosDaPausa: number,
-  depois: string | null
+  depois: string | null,
+  lembretes: LembreteDaPausa[] = []
 ): Aviso {
   if (evento.tipo === 'fim-do-ciclo') {
     return evento.pausaLonga
@@ -30,7 +33,7 @@ export function descreverAviso(
         }
       : {
           titulo: 'Fim do ciclo',
-          texto: 'Hora de uma pausa. Levante e alongue.',
+          texto: fraseDaPausaComLembretes(lembretes) || 'Hora de uma pausa.',
           som: 'fim-do-foco'
         }
   }

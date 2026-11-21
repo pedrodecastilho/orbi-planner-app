@@ -37,6 +37,8 @@ import { Relogio } from './pomodoro/relogio'
 import { descreverAviso, type Aviso } from './pomodoro/avisos'
 import { naoPerturbarLigado } from './sistema/naoPerturbar'
 import { somarPomodoro } from './cofre/pomodoros'
+import { atualizarModeloAntigoDosLembretes, lerLembretesDoCofre } from './lembretes/formato'
+import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { nomeDeNotaValido } from './cofre/caminhos'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from './cofre/rotina'
 
@@ -112,6 +114,7 @@ export function registrarPedidos(): void {
         }
       }
       await prepararARotinaDeHoje(cofre)
+      atualizarModeloAntigoDosLembretes(cofre)
       const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
       const antes = ehTarefa(acompanhando) ? acompanhando : null
       return montarFilaDeFoco(cofre, lista, undefined, antes)
@@ -320,7 +323,13 @@ async function contarPomodoro(arquivo: string): Promise<void> {
 }
 
 function registrarORelogio(): void {
+  // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
+  const recorrentes = new ControleDeRecorrentes(Date.now())
   const relogio = new Relogio({
+    lembretesDaPausa: () => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      return cofre ? recorrentes.coletar(lerLembretesDoCofre(cofre), new Date()) : []
+    },
     lerConfiguracao: () => lerConfiguracaoDoCofre(lerCofreEscolhido(app.getPath('userData'))),
     aoMudar: (estado) => {
       for (const janela of BrowserWindow.getAllWindows()) {
@@ -333,7 +342,12 @@ function registrarORelogio(): void {
       }
     },
     aoAcontecer: (evento, estado) => {
-      const aviso = descreverAviso(evento, estado.minutosDaFase, tarefaEmFoco?.titulo ?? null)
+      const aviso = descreverAviso(
+        evento,
+        estado.minutosDaFase,
+        tarefaEmFoco?.titulo ?? null,
+        estado.lembretes
+      )
       void avisarDoFimDaFase(aviso)
       // No fim de cada ciclo de foco (não da pausa), soma 1 pomodoro na tarefa que estava em foco.
       if (evento.tipo === 'fim-do-ciclo' && tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
