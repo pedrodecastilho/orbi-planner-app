@@ -3,7 +3,7 @@
   o tempo que falta e uma legenda. O ponto fica "vazado" quando o relógio está parado ou pausado.
 -->
 <script lang="ts">
-  import { PERIMETRO_DO_ANEL, posicaoDoPonto } from '../relogio'
+  import { PERIMETRO_DO_ANEL } from '../relogio'
 
   interface Props {
     /** De 0 a 1. */
@@ -16,6 +16,8 @@
     segurado?: boolean
     /** A versão pequena da barra compacta: traço mais grosso e sem texto dentro. */
     compacto?: boolean
+    /** Falso: o anel e o ponto pulam para o novo valor, sem andar (usado quando a próxima tarefa entra). */
+    animar?: boolean
   }
   let {
     progresso,
@@ -23,11 +25,11 @@
     legenda,
     pausa = false,
     segurado = false,
-    compacto = false
+    compacto = false,
+    animar = true
   }: Props = $props()
   const traco = $derived(compacto ? 22.86 : 3.64)
 
-  const ponto = $derived(posicaoDoPonto(progresso))
   const falta = $derived(PERIMETRO_DO_ANEL * (1 - progresso))
 </script>
 
@@ -35,6 +37,7 @@
   class="o-ring"
   class:is-pause={pausa}
   class:is-held={segurado}
+  class:sem-transicao={!animar}
   role="progressbar"
   aria-label="Pomodoro"
   aria-valuenow={Math.round(progresso * 100)}
@@ -53,8 +56,11 @@
       transform="rotate(-90 80 80)"
       style="stroke-width: {traco}"
     />
-    <circle class="o-ring__dot" cx={ponto.x} cy={ponto.y} r="6.4" />
-    <circle class="o-ring__dot-core" cx={ponto.x} cy={ponto.y} r="2.3" />
+    <!-- O ponto fica no topo e o grupo gira em volta do centro: assim ele anda junto com o traço. -->
+    <g class="o-ring__orbit" style="transform: rotate({progresso * 360}deg)">
+      <circle class="o-ring__dot" cx="80" cy="14" r="6.4" />
+      <circle class="o-ring__dot-core" cx="80" cy="14" r="2.3" />
+    </g>
   </svg>
   {#if !compacto}
     <div class="o-ring__time">
