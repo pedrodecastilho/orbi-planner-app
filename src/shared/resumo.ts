@@ -8,6 +8,13 @@ export interface TarefaConcluida {
   hora: string
 }
 
+/** O foco de uma tarefa no dia, somando as sessões (vem do Diário). */
+export interface TempoPorTarefa {
+  titulo: string
+  minutos: number
+  sessoes: number
+}
+
 export interface ResumoDoDia {
   /** AAAA-MM-DD */
   dia: string
@@ -16,6 +23,8 @@ export interface ResumoDoDia {
   adiadas: number
   pomodoros: number
   focoMinutos: number
+  /** O foco por tarefa, da que levou mais tempo para a que levou menos (vazio se não há sessões). */
+  tempoPorTarefa: TempoPorTarefa[]
   /** Quantas vezes cada lembrete foi marcado como Feito no dia. */
   lembretes: Record<string, number>
   /** O backup de hoje falhou (e ainda não deu certo). Entra no resumo como fato. */

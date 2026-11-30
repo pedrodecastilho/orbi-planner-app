@@ -5,6 +5,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import {
+    descreverFoco,
     frasesDoResumo,
     frasesDosLembretes,
     type ResultadoDoEncerramento,
@@ -55,6 +56,18 @@
       {/if}
       {#if resumo.backupFalhou}
         <p class="o-body">O backup de hoje falhou e ainda não foi refeito.</p>
+      {/if}
+      {#if resumo.tempoPorTarefa.length > 0}
+        <p class="o-context">Tempo por tarefa</p>
+        <ul class="lista" aria-label="Tempo por tarefa">
+          {#each resumo.tempoPorTarefa as t (t.titulo)}
+            <li>
+              <span class="nome">{t.titulo}</span><span class="hora">
+                {descreverFoco(t.minutos)}
+              </span>
+            </li>
+          {/each}
+        </ul>
       {/if}
       {#if resumo.concluidas.length > 0}
         <ul class="lista">

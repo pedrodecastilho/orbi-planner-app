@@ -14,7 +14,14 @@ import { definirCamposNoTexto } from './campos'
 import { dataComTracos } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
 import { separarFrontmatter } from './tarefas'
-import { frasesDoResumo, frasesDosLembretes, type ResumoDoDia } from '../../shared/resumo'
+import {
+  descreverFoco,
+  frasesDoResumo,
+  frasesDosLembretes,
+  type ResumoDoDia
+} from '../../shared/resumo'
+import type { SessaoDeFoco } from '../pomodoro/sessoes'
+import { comMaisUmaSessao } from './sessoes'
 
 export const PASTA_DO_DIARIO = 'Diario'
 
@@ -98,6 +105,20 @@ export function blocoDoResumo(resumo: ResumoDoDia): string {
       linhas.push(`- [x] ${link} (${t.hora})`)
     }
   }
+  if (resumo.tempoPorTarefa.length > 0) {
+    linhas.push(
+      '',
+      '### Tempo por tarefa',
+      '',
+      '| Tarefa | Foco | Sessões |',
+      '| --- | --- | --- |'
+    )
+    for (const t of resumo.tempoPorTarefa) {
+      linhas.push(
+        `| ${t.titulo.replace(/\|/g, '\\|')} | ${descreverFoco(t.minutos)} | ${t.sessoes} |`
+      )
+    }
+  }
   linhas.push(FIM_DO_RESUMO)
   return linhas.join('\n')
 }
@@ -163,6 +184,14 @@ export function registrarPomodoroNoDiario(
 ): boolean {
   const dia = dataComTracos(agora)
   return atualizarDiario(pastaDoCofre, dia, (atual) => comMaisUmPomodoro(atual, dia, minutos))
+}
+
+/** Acrescenta uma sessão de foco ao diário do dia em que ela acabou. Devolve se gravou. */
+export function registrarSessaoNoDiario(pastaDoCofre: string, sessao: SessaoDeFoco): boolean {
+  const dia = dataComTracos(new Date(sessao.fimMs))
+  return atualizarDiario(pastaDoCofre, dia, (atual) =>
+    comMaisUmaSessao(atual ?? diarioNovo(dia), sessao)
+  )
 }
 
 /** Grava o fim do dia no diário. Devolve se gravou. */
