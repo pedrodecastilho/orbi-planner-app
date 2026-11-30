@@ -487,7 +487,7 @@ function registrarORelogio(): void {
   ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
 
   ipcMain.handle('relogio-agir', (_evento, acao: unknown): EstadoDoRelogio => {
-    if (acao === 'alternar' || acao === 'voltar') relogio.agir(acao)
+    if (acao === 'alternar' || acao === 'voltar' || acao === 'zerar') relogio.agir(acao)
     return relogio.estadoAtual()
   })
 
