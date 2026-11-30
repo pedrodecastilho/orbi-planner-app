@@ -204,6 +204,8 @@
   }
 
   async function entrarNaProxima(): Promise<void> {
+    // O relógio zera junto com a entrada: a próxima tarefa chega parada em 25:00.
+    relogio = await window.api.agirNoRelogio('zerar')
     troca = 'entrando'
     anelFechado = false
     await esperar(tempos().entrada)
@@ -666,17 +668,20 @@
                 </button>
                 <button
                   class="o-button o-button--secondary"
-                  onclick={pular}
-                  disabled={ocupado || fila.naFila < 2}
-                  title="Ctrl+→"
+                  onclick={alternarRelogio}
+                  disabled={ocupado}
+                  title="Espaço"
                 >
-                  Pular
+                  Pausar
                 </button>
               {/if}
             </div>
           </div>
           {#if fila.proxima}
             <p class="o-next">Depois: {fila.proxima.titulo}</p>
+          {/if}
+          {#if fila.naFila >= 2}
+            <button class="link" onclick={pular} disabled={ocupado} title="Ctrl+→">Pular</button>
           {/if}
         {:else if fila && fila.total > 0}
           <p class="o-title">Nada na fila agora.</p>

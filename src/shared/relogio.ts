@@ -27,7 +27,7 @@ export interface EstadoDoRelogio {
   lembretes: LembreteDaPausa[]
 }
 
-export type AcaoDoRelogio = 'alternar' | 'voltar'
+export type AcaoDoRelogio = 'alternar' | 'voltar' | 'zerar'
 
 /** Quanto falta agora (ms), nunca negativo. */
 export function restanteAgora(e: EstadoDoRelogio, agora: number): number {

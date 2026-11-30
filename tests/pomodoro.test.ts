@@ -12,6 +12,7 @@ import {
   progresso,
   restanteAgora,
   voltarAoFoco,
+  zerar,
   type ConfiguracaoDoPomodoro,
   type EventoDoRelogio
 } from '../src/main/pomodoro/motor'
@@ -296,5 +297,49 @@ describe('configuração do Pomodoro', () => {
     } finally {
       rmSync(cofre, { recursive: true, force: true })
     }
+  })
+})
+
+describe('motor: zerar ao concluir ou pular', () => {
+  it('no foco correndo, volta a parado em 25:00 sem perder o ciclo', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    e = { ...e, ciclo: 3 }
+    const z = zerar(e, config)
+    expect(z).toEqual({ ...novoRelogio(config), ciclo: 3 })
+    expect(z.fase).toBe('parado')
+    expect(z.correndo).toBe(false)
+    expect(z.restanteMs).toBe(25 * MIN)
+  })
+
+  it('no foco pausado por você, também zera', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    e = alternar(e, config, T0 + 10 * MIN)
+    expect(zerar(e, config).fase).toBe('parado')
+    expect(zerar(e, config).restanteMs).toBe(25 * MIN)
+  })
+
+  it('parado continua igual', () => {
+    expect(zerar(novoRelogio(config), config)).toEqual(novoRelogio(config))
+  })
+
+  it('nas pausas não mexe em nada', () => {
+    const { estado } = avancar(alternar(novoRelogio(config), config, T0), config, T0 + 25 * MIN)
+    expect(estado.fase).toBe('pausa')
+    expect(zerar(estado, config)).toBe(estado)
+  })
+
+  it('o Relogio aceita a ação "zerar"', () => {
+    let agora = T0
+    const r = new Relogio({
+      lerConfiguracao: () => config,
+      aoMudar: () => {},
+      aoAcontecer: () => {},
+      agora: () => agora
+    })
+    r.agir('alternar')
+    agora += 5 * MIN
+    r.agir('zerar')
+    expect(r.estadoAtual().fase).toBe('parado')
+    expect(r.estadoAtual().restanteMs).toBe(25 * MIN)
   })
 })

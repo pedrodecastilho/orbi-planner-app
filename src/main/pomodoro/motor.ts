@@ -100,6 +100,16 @@ export function alternar(
 }
 
 /**
+ * Concluir ou pular a tarefa: o relógio volta a ficar parado no começo do foco (25:00), pronto para a
+ * próxima tarefa. O ciclo do dia (quantos pomodoros faltam para a pausa longa) continua. Só vale no
+ * foco ou parado: nas pausas o relógio não é mexido.
+ */
+export function zerar(e: EstadoDoRelogio, config: ConfiguracaoDoPomodoro): EstadoDoRelogio {
+  if (e.fase !== 'parado' && e.fase !== 'foco') return e
+  return { ...novoRelogio(config), ciclo: e.ciclo }
+}
+
+/**
  * "Voltar ao foco": encerra a pausa (ou a espera) e começa o próximo ciclo. Voltar antes do fim da
  * pausa a encurta e não conta pomodoro extra. Depois da pausa longa o ciclo volta a ser o 1.
  */

@@ -11,6 +11,7 @@ import {
   novoRelogio,
   pausarPorSono,
   voltarAoFoco,
+  zerar,
   type ConfiguracaoDoPomodoro,
   type EventoDoRelogio
 } from './motor'
@@ -119,14 +120,16 @@ export class Relogio {
     if (evento) this.opcoes.aoAcontecer(evento, estado)
   }
 
-  /** Um pedido da tela: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco". */
+  /** Um pedido da tela: alternar (Espaço, "Iniciar foco", "Pausar", "Retomar"), "Voltar ao foco" ou zerar (ao concluir ou pular). */
   agir(acao: AcaoDoRelogio): void {
     const agora = this.agora()
     const config = this.configuracao(agora)
-    this.mudar(
-      acao === 'alternar'
-        ? alternar(this.estado, config, agora)
-        : voltarAoFoco(this.estado, config, agora)
-    )
+    if (acao === 'zerar') this.mudar(zerar(this.estado, config))
+    else
+      this.mudar(
+        acao === 'alternar'
+          ? alternar(this.estado, config, agora)
+          : voltarAoFoco(this.estado, config, agora)
+      )
   }
 }
