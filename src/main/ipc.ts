@@ -43,6 +43,7 @@ import { ControleDeFixos } from './lembretes/fixos'
 import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
 import { calcularResumo } from './cofre/resumo'
 import { criarBandeja } from './bandeja'
+import { atualizarABarra } from './barra/barra'
 import { aplicarOpcoesDaJanela, definirCompacto, estaCompacto, mostrarAJanela } from './janela'
 import { aplicarInicioComWindows } from './sistema/inicio'
 import { restanteAgora } from '../shared/relogio'
@@ -479,6 +480,12 @@ function registrarORelogio(): void {
     }
   })
   relogio.iniciar()
+  // O botão na barra de tarefas (selo e progresso) acompanha o relógio, uma vez por segundo.
+  const barra = setInterval(
+    () => atualizarABarra(relogio.estadoAtual(), tarefaEmFoco?.titulo ?? null),
+    1000
+  )
+  app.on('before-quit', () => clearInterval(barra))
   app.on('before-quit', () => relogio.parar())
 
   // A tela avisa qual tarefa está em foco (ou null se não há nenhuma).
