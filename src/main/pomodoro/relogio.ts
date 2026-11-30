@@ -10,6 +10,7 @@ import {
   avancar,
   novoRelogio,
   pausarPorSono,
+  iniciarBloco,
   voltarAoFoco,
   zerar,
   type ConfiguracaoDoPomodoro,
@@ -46,6 +47,7 @@ function iguais(a: EstadoDoRelogio, b: EstadoDoRelogio): boolean {
     a.duracaoMs === b.duracaoMs &&
     a.minutosDaFase === b.minutosDaFase &&
     a.pausadoPor === b.pausadoPor &&
+    a.bloco === b.bloco &&
     JSON.stringify(a.lembretes) === JSON.stringify(b.lembretes)
   )
 }
@@ -125,6 +127,8 @@ export class Relogio {
     const agora = this.agora()
     const config = this.configuracao(agora)
     if (acao === 'zerar') this.mudar(zerar(this.estado, config))
+    else if (acao === 'rotina' || acao === 'lanche' || acao === 'almoco')
+      this.mudar(iniciarBloco(this.estado, config, acao, agora))
     else
       this.mudar(
         acao === 'alternar'

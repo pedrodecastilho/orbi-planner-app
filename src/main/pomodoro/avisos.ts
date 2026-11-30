@@ -25,6 +25,14 @@ export function descreverAviso(
   depois: string | null,
   lembretes: LembreteDaPausa[] = []
 ): Aviso {
+  if (evento.tipo === 'fim-do-bloco') {
+    const nome = { rotina: 'Rotina', lanche: 'Lanche', almoco: 'Almoço' }[evento.bloco]
+    return {
+      titulo: `${nome} terminou`,
+      texto: depois ? `Pronto para voltar? Depois: ${depois}.` : 'Pronto para voltar?',
+      som: 'fim-da-pausa'
+    }
+  }
   if (evento.tipo === 'fim-do-ciclo') {
     return evento.pausaLonga
       ? {

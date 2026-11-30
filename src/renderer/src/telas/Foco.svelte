@@ -17,17 +17,23 @@
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import type { AvisoDoFimDoDia } from '../../../shared/resumo'
+  import type { Configuracoes as DadosDaConfiguracao } from '../../../shared/configuracoes'
+  import type { Bloco as NomeDoBloco } from '../../../shared/relogio'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import {
     AVISO_DE_SONO,
     contextoDoFocoPausado,
+    duracaoPorExtenso,
+    nomeDoBloco,
     estaNaPausa,
+    estaNoBloco,
     estaSegurado,
     formatarTempo,
     legendaDoAnel
   } from '../relogio'
   import Anel from './Anel.svelte'
+  import Bloco from './Bloco.svelte'
   import Pausa from './Pausa.svelte'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
   import { temposDaTroca, type FaseDaTroca } from '../troca'
@@ -217,7 +223,7 @@
 
   async function concluir(): Promise<void> {
     const tarefa = fila?.atual
-    if (!tarefa || ocupado || popupAberto) return
+    if (!tarefa || ocupado || popupAberto || estaNoBloco(relogio)) return
     ocupado = true
     try {
       const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
@@ -280,7 +286,7 @@
 
   async function pular(): Promise<void> {
     const tarefa = fila?.atual
-    if (!tarefa || ocupado || popupAberto || (fila?.naFila ?? 0) < 2) return
+    if (!tarefa || ocupado || popupAberto || estaNoBloco(relogio) || (fila?.naFila ?? 0) < 2) return
     ocupado = true
     const antes = [...puladas]
     puladas = [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo]
@@ -314,6 +320,26 @@
     void window.api.agirNoRelogio('alternar').then((e) => (relogio = e))
   }
 
+  // ---- Blocos do dia (rotina, lanche, almoço): você escolhe e inicia ----
+  let menuDeBlocos = $state(false)
+  let duracoes = $state<Pick<DadosDaConfiguracao, 'rotinaMin' | 'lancheMin' | 'almocoMin'> | null>(
+    null
+  )
+
+  function alternarMenuDeBlocos(): void {
+    menuDeBlocos = !menuDeBlocos
+    if (menuDeBlocos) void window.api.lerConfiguracoes().then((c) => (duracoes = c))
+  }
+
+  function iniciarBloco(bloco: NomeDoBloco): void {
+    menuDeBlocos = false
+    void window.api.agirNoRelogio(bloco).then((e) => (relogio = e))
+  }
+
+  function alternarRelogioDoBloco(): void {
+    void window.api.agirNoRelogio('alternar').then((e) => (relogio = e))
+  }
+
   function voltarAoFocoDoRelogio(): void {
     void window.api.agirNoRelogio('voltar').then((e) => (relogio = e))
   }
@@ -338,6 +364,10 @@
   }
 
   function aoTeclar(evento: KeyboardEvent): void {
+    if (evento.key === 'Escape' && menuDeBlocos) {
+      menuDeBlocos = false
+      return
+    }
     if (popupAberto) return
     if (evento.code === 'Space' && !evento.ctrlKey && !evento.altKey && !evento.metaKey) {
       if (ehCampoDeTexto(evento.target)) return
@@ -406,7 +436,11 @@
 
   // O que a barra compacta mostra.
   const textoDaBarra = $derived(
-    relogio && estaNaPausa(relogio) ? 'Pausa' : (fila?.atual?.titulo ?? 'Nada em foco')
+    relogio && estaNaPausa(relogio)
+      ? 'Pausa'
+      : relogio && estaNoBloco(relogio)
+        ? nomeDoBloco(relogio)
+        : (fila?.atual?.titulo ?? 'Nada em foco')
   )
 
   // Relê "recolher ao sair" quando você volta das Configurações (e ao abrir).
@@ -494,9 +528,10 @@
     tempo={formatarTempo(relogio ? restanteAgora(relogio, agoraMs) : 0)}
     progresso={relogio ? calcularProgresso(relogio, agoraMs) : 0}
     pausa={relogio ? estaNaPausa(relogio) : false}
+    bloco={relogio?.bloco === 'rotina' ? 'rotina' : relogio?.bloco ? 'refeicao' : null}
     {segurado}
     temAviso={lembretes.length > 0 || fimDoDia !== null}
-    podeConcluir={!!fila?.atual && !(relogio && estaNaPausa(relogio))}
+    podeConcluir={!!fila?.atual && !(relogio && (estaNaPausa(relogio) || estaNoBloco(relogio)))}
     aoConcluir={() => void concluir()}
     aoExpandir={() => void window.api.definirCompacto(false)}
   />
@@ -600,7 +635,15 @@
         {/if}
       </div>
     {/if}
-    {#if relogio && estaNaPausa(relogio)}
+    {#if relogio && estaNoBloco(relogio)}
+      <Bloco
+        {relogio}
+        agora={agoraMs}
+        depois={fila?.atual?.titulo ?? null}
+        aoVoltar={voltarAoFocoDoRelogio}
+        aoPausar={alternarRelogioDoBloco}
+      />
+    {:else if relogio && estaNaPausa(relogio)}
       <Pausa
         {relogio}
         agora={agoraMs}
@@ -716,7 +759,29 @@
     {/if}
 
     <footer class="rodape">
+      {#if menuDeBlocos}
+        <div class="menu-de-blocos" role="menu" aria-label="Blocos do dia">
+          {#each [{ id: 'rotina', nome: 'Rotina da manhã', min: duracoes?.rotinaMin }, { id: 'lanche', nome: 'Lanche', min: duracoes?.lancheMin }, { id: 'almoco', nome: 'Almoço', min: duracoes?.almocoMin }] as item (item.id)}
+            <button
+              class="item {item.id === 'rotina' ? 'rotina' : 'refeicao'}"
+              role="menuitem"
+              disabled={ocupado || estaNoBloco(relogio)}
+              onclick={() => iniciarBloco(item.id as NomeDoBloco)}
+            >
+              <span class="ponto" aria-hidden="true"></span>
+              <span>{item.nome}</span>
+              <span class="duracao">{item.min ? duracaoPorExtenso(item.min) : ''}</span>
+            </button>
+          {/each}
+          {#if relogio?.fase === 'foco' && relogio.correndo}
+            <p class="o-body leitura">O pomodoro em andamento não será contado.</p>
+          {/if}
+        </div>
+      {/if}
       <div class="links">
+        <button class="link" onclick={alternarMenuDeBlocos} aria-expanded={menuDeBlocos}>
+          Blocos
+        </button>
         <button class="link" onclick={abrirCaptura} title="Ctrl+N">Capturar</button>
         <button class="link" onclick={() => (resumindo = true)}>Encerrar o dia</button>
         <button class="link" onclick={() => (configurando = true)} title="Ctrl+,">
@@ -874,7 +939,68 @@
   }
   .links {
     display: flex;
-    gap: var(--space-4);
+    gap: var(--space-3);
+    white-space: nowrap;
+  }
+  .rodape {
+    position: relative;
+  }
+  /* O menu de blocos flutua sobre a tela, logo acima do rodapé. */
+  .menu-de-blocos {
+    position: absolute;
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: 100%;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2);
+    background: var(--color-surface-raised);
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+  .menu-de-blocos .item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .menu-de-blocos .item:hover:not(:disabled) {
+    background: var(--color-surface);
+  }
+  .menu-de-blocos .item:disabled {
+    color: var(--color-text-disabled);
+    cursor: default;
+  }
+  .menu-de-blocos .item:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+  .menu-de-blocos .ponto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .menu-de-blocos .rotina .ponto {
+    background: var(--color-routine);
+  }
+  .menu-de-blocos .refeicao .ponto {
+    background: var(--color-meal);
+  }
+  .menu-de-blocos .duracao {
+    margin-left: auto;
+    color: var(--color-text-muted);
   }
   .lembrete {
     flex-wrap: wrap;
@@ -887,7 +1013,7 @@
     line-height: 16px;
   }
   .rodape {
-    padding: var(--space-2) var(--space-8) var(--space-3);
+    padding: var(--space-2) var(--space-4) var(--space-3);
     display: flex;
     flex-direction: column;
     align-items: center;

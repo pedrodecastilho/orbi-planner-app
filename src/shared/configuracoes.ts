@@ -5,6 +5,12 @@ export interface Configuracoes {
   pausaMin: number
   pausaLongaMin: number
   voltasAtePausaLonga: number
+  /** A pausa longa depois do último ciclo está ligada? */
+  pausaLongaLigada: boolean
+  /** Duração dos blocos do dia, em minutos. */
+  rotinaMin: number
+  lancheMin: number
+  almocoMin: number
   /** Hora do lembrete "Quer encerrar o dia?", "HH:MM". */
   fimDoDia: string
   /** 0 a 100. */
@@ -30,6 +36,10 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   pausaMin: 5,
   pausaLongaMin: 15,
   voltasAtePausaLonga: 4,
+  pausaLongaLigada: false,
+  rotinaMin: 15,
+  lancheMin: 15,
+  almocoMin: 60,
   fimDoDia: '18:00',
   volume: 60,
   somConcluir: false,
@@ -73,10 +83,15 @@ export function conferirPedido(
   const p = pedido as Record<string, unknown>
   const valor: Partial<Configuracoes> = {}
 
-  const minutos: Array<['focoMin' | 'pausaMin' | 'pausaLongaMin', string]> = [
+  const minutos: Array<
+    ['focoMin' | 'pausaMin' | 'pausaLongaMin' | 'rotinaMin' | 'lancheMin' | 'almocoMin', string]
+  > = [
     ['focoMin', 'O foco'],
     ['pausaMin', 'A pausa'],
-    ['pausaLongaMin', 'A pausa longa']
+    ['pausaLongaMin', 'A pausa longa'],
+    ['rotinaMin', 'A rotina'],
+    ['lancheMin', 'O lanche'],
+    ['almocoMin', 'O almoço']
   ]
   for (const [campo, nome] of minutos) {
     if (!(campo in p)) continue
@@ -110,7 +125,8 @@ export function conferirPedido(
     'somEncerrar',
     'iniciarComWindows',
     'recolherAoPerderOFoco',
-    'semprePorCima'
+    'semprePorCima',
+    'pausaLongaLigada'
   ] as const) {
     if (!(campo in p)) continue
     const lido = p[campo]

@@ -169,7 +169,11 @@ describe('Relogio entrega o estado novo junto com o evento', () => {
         focoMin: 1,
         pausaMin: 1,
         pausaLongaMin: 15,
-        voltasAtePausaLonga: 1
+        voltasAtePausaLonga: 1,
+        pausaLongaLigada: true,
+        rotinaMin: 15,
+        lancheMin: 15,
+        almocoMin: 60
       }),
       aoMudar: () => undefined,
       aoAcontecer: (evento, estado) => recebidos.push([evento.tipo, estado.minutosDaFase]),

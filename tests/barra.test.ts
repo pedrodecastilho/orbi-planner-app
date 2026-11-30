@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { alternar, avancar, novoRelogio, CONFIGURACAO_PADRAO } from '../src/main/pomodoro/motor'
+import {
+  alternar,
+  avancar,
+  iniciarBloco,
+  novoRelogio,
+  CONFIGURACAO_PADRAO
+} from '../src/main/pomodoro/motor'
 import { estadoDaBarra } from '../src/main/barra/estado'
 import { desenharSelo, TAMANHO_DO_SELO } from '../src/main/barra/selo'
 
@@ -68,5 +74,16 @@ describe('selo do ícone', () => {
     const b = desenharSelo('pausa', true)
     expect(pixel(b, 8, 8)).toEqual([255, 255, 255, 255])
     expect(pixel(b, 8, 3)).toEqual([0x45, 0x7a, 0x53, 255])
+  })
+})
+
+describe('botão na barra: blocos do dia', () => {
+  it('rotina em violeta e lanche em rosa, com o nome do bloco na dica', () => {
+    const rotina = iniciarBloco(novoRelogio(config), config, 'rotina', T0)
+    const r = estadoDaBarra(rotina, null, T0 + 5 * MIN)
+    expect(r.selo).toEqual({ cor: 'rotina', vazado: false })
+    expect(r.dica).toBe('Rotina da manhã · 10:00')
+    const lanche = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    expect(estadoDaBarra(lanche, null, T0).selo).toEqual({ cor: 'refeicao', vazado: false })
   })
 })

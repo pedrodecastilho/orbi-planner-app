@@ -57,6 +57,10 @@ foco_minutos: 25
 pausa_minutos: 5
 pausa_longa_minutos: 15
 voltas_ate_pausa_longa: 4
+pausa_longa_ligada: false
+rotina_minutos: 15
+lanche_minutos: 15
+almoco_minutos: 60
 hora_fim_do_dia: "18:00"
 volume: 60
 som_concluir_tarefa: false

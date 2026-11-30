@@ -11,6 +11,8 @@
     tempo: string
     progresso: number
     pausa: boolean
+    /** O anel de um bloco do dia: violeta (rotina) ou rosa (lanche e almoço). */
+    bloco?: 'rotina' | 'refeicao' | null
     segurado: boolean
     /** Há um aviso (lembrete, fim do dia) esperando resposta? */
     temAviso: boolean
@@ -24,6 +26,7 @@
     tempo,
     progresso,
     pausa,
+    bloco = null,
     segurado,
     temAviso,
     podeConcluir,
@@ -34,7 +37,7 @@
 
 <div class="o-compact">
   <button class="barra" onclick={aoExpandir} title="Abrir (Ctrl+M)" aria-label="Abrir o Orbi">
-    <Anel {progresso} {tempo} legenda="" {pausa} {segurado} compacto />
+    <Anel {progresso} {tempo} legenda="" {pausa} {bloco} {segurado} compacto />
     <span class="o-compact__task">{texto}</span>
     {#if temAviso}
       <span class="o-dot" role="img" aria-label="Aviso esperando"></span>

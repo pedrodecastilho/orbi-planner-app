@@ -20,6 +20,13 @@
   --color-hydrate: #2F6E9E;
   --color-hydrate-text: #2A6290;
   --color-hydrate-soft: #E1ECF5;
+  /* Papéis novos da v1.1 (blocos do dia): rotina em violeta, lanche e almoço em rosa. */
+  --color-routine: #6B5BB0;
+  --color-routine-text: #6254A6;
+  --color-routine-soft: #E9E5F4;
+  --color-meal: #B0486E;
+  --color-meal-text: #9C3C5F;
+  --color-meal-soft: #F5E1E8;
   --color-alert: #B3261E;
   --color-alert-soft: #F5DEDB;
   --color-focus-ring: #1F1E1C;
@@ -45,6 +52,12 @@
   --color-hydrate: #7DB3DC;
   --color-hydrate-text: #7DB3DC;
   --color-hydrate-soft: #1B2A36;
+  --color-routine: #A99BE0;
+  --color-routine-text: #A99BE0;
+  --color-routine-soft: #2A2540;
+  --color-meal: #E58AA9;
+  --color-meal-text: #E58AA9;
+  --color-meal-soft: #3B1F2A;
   --color-alert: #F2726A;
   --color-alert-soft: #3A1E1C;
   --color-focus-ring: #ECE9E2;

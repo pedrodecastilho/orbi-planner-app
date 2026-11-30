@@ -5,7 +5,16 @@ import { BrowserWindow, Notification, app, dialog, ipcMain, shell } from 'electr
 import { statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { is } from '@electron-toolkit/utils'
-import type { EstadoDoRelogio } from '../shared/relogio'
+import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
+
+const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
+  'alternar',
+  'voltar',
+  'zerar',
+  'rotina',
+  'lanche',
+  'almoco'
+]
 import type {
   EstadoInicial,
   FilaDeFoco,
@@ -500,7 +509,7 @@ function registrarORelogio(): void {
   ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
 
   ipcMain.handle('relogio-agir', (_evento, acao: unknown): EstadoDoRelogio => {
-    if (acao === 'alternar' || acao === 'voltar' || acao === 'zerar') relogio.agir(acao)
+    if (ACOES_DO_RELOGIO.includes(acao as AcaoDoRelogio)) relogio.agir(acao as AcaoDoRelogio)
     return relogio.estadoAtual()
   })
 

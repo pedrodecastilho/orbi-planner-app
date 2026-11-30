@@ -277,7 +277,11 @@ describe('Relogio entrega os lembretes junto com a pausa', () => {
         focoMin: 1,
         pausaMin: 1,
         pausaLongaMin: 15,
-        voltasAtePausaLonga: 4
+        voltasAtePausaLonga: 4,
+        pausaLongaLigada: true,
+        rotinaMin: 15,
+        lancheMin: 15,
+        almocoMin: 60
       }),
       aoMudar: () => undefined,
       aoAcontecer: () => undefined,

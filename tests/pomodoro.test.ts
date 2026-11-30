@@ -13,6 +13,7 @@ import {
   restanteAgora,
   voltarAoFoco,
   zerar,
+  iniciarBloco,
   type ConfiguracaoDoPomodoro,
   type EventoDoRelogio
 } from '../src/main/pomodoro/motor'
@@ -24,7 +25,11 @@ const config: ConfiguracaoDoPomodoro = {
   focoMin: 25,
   pausaMin: 5,
   pausaLongaMin: 15,
-  voltasAtePausaLonga: 4
+  voltasAtePausaLonga: 4,
+  pausaLongaLigada: true,
+  rotinaMin: 15,
+  lancheMin: 15,
+  almocoMin: 60
 }
 const T0 = 1_000_000_000_000
 
@@ -251,7 +256,7 @@ describe('configuração do Pomodoro', () => {
           ''
         ].join('\n')
       )
-    ).toEqual({ focoMin: 50, pausaMin: 10, pausaLongaMin: 30, voltasAtePausaLonga: 3 })
+    ).toMatchObject({ focoMin: 50, pausaMin: 10, pausaLongaMin: 30, voltasAtePausaLonga: 3 })
   })
 
   it('campo ausente, inválido ou fora dos limites vira o padrão', () => {
@@ -341,5 +346,88 @@ describe('motor: zerar ao concluir ou pular', () => {
     r.agir('zerar')
     expect(r.estadoAtual().fase).toBe('parado')
     expect(r.estadoAtual().restanteMs).toBe(25 * MIN)
+  })
+})
+
+describe('motor: blocos do dia', () => {
+  it('lanche: conta 15 min, não é pomodoro e ao acabar o relógio fica parado em 25:00', () => {
+    const e = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    expect(e).toMatchObject({ fase: 'bloco', bloco: 'lanche', correndo: true, minutosDaFase: 15 })
+    expect(avancar(e, config, T0 + 14 * MIN).evento).toBeNull()
+    const fim = avancar(e, config, T0 + 15 * MIN)
+    expect(fim.evento).toEqual({ tipo: 'fim-do-bloco', bloco: 'lanche' })
+    expect(fim.estado.fase).toBe('parado')
+    expect(fim.estado.restanteMs).toBe(25 * MIN)
+    expect(fim.estado.bloco).toBeNull()
+  })
+
+  it('almoço usa 1 h e a rotina 15 min (da configuração)', () => {
+    expect(iniciarBloco(novoRelogio(config), config, 'almoco', T0).duracaoMs).toBe(60 * MIN)
+    expect(iniciarBloco(novoRelogio(config), config, 'rotina', T0).duracaoMs).toBe(15 * MIN)
+  })
+
+  it('"voltar ao foco agora" encerra o bloco antes do tempo, sem iniciar o foco', () => {
+    const e = iniciarBloco(novoRelogio(config), config, 'almoco', T0)
+    const v = voltarAoFoco(e, config, T0 + 10 * MIN)
+    expect(v.fase).toBe('parado')
+    expect(v.correndo).toBe(false)
+  })
+
+  it('só a rotina pode ser pausada; lanche e almoço não', () => {
+    const rotina = alternar(
+      iniciarBloco(novoRelogio(config), config, 'rotina', T0),
+      config,
+      T0 + 5 * MIN
+    )
+    expect(rotina.correndo).toBe(false)
+    expect(rotina.restanteMs).toBe(10 * MIN)
+    const retomada = alternar(rotina, config, T0 + 20 * MIN)
+    expect(retomada.correndo).toBe(true)
+    expect(retomada.fimEm).toBe(T0 + 30 * MIN)
+    const lanche = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    expect(alternar(lanche, config, T0 + MIN)).toBe(lanche)
+  })
+
+  it('começar um bloco durante o foco descarta o pomodoro em andamento e guarda o ciclo', () => {
+    let e = alternar(novoRelogio(config), config, T0)
+    e = { ...e, ciclo: 3 }
+    const b = iniciarBloco(e, config, 'lanche', T0 + 10 * MIN)
+    expect(b.ciclo).toBe(3)
+    const fim = avancar(b, config, T0 + 25 * MIN).estado
+    expect(fim.fase).toBe('parado')
+    expect(alternar(fim, config, T0 + 26 * MIN).ciclo).toBe(3)
+  })
+
+  it('vindo de uma pausa, o próximo foco é o ciclo seguinte', () => {
+    const { estado: pausa } = avancar(
+      alternar(novoRelogio(config), config, T0),
+      config,
+      T0 + 25 * MIN
+    )
+    const b = iniciarBloco(pausa, config, 'lanche', T0 + 26 * MIN)
+    expect(b.ciclo).toBe(2)
+  })
+
+  it('o relógio parado mantém o ciclo ao reler a configuração', () => {
+    const parado = { ...novoRelogio(config), ciclo: 3 }
+    expect(atualizarConfiguracao(parado, config).ciclo).toBe(3)
+  })
+})
+
+describe('motor: pausa longa desligada', () => {
+  it('com a pausa longa desligada, o último ciclo também tem pausa curta', () => {
+    const sem = { ...config, pausaLongaLigada: false }
+    let e = alternar(novoRelogio(sem), sem, T0)
+    e = { ...e, ciclo: 4 }
+    const { estado, evento } = avancar(e, sem, T0 + 25 * MIN)
+    expect(estado.fase).toBe('pausa')
+    expect(evento).toMatchObject({ tipo: 'fim-do-ciclo', pausaLonga: false })
+  })
+
+  it('o padrão tem pausa longa desligada e lê pausa_longa_ligada do arquivo', () => {
+    expect(CONFIGURACAO_PADRAO.pausaLongaLigada).toBe(false)
+    expect(
+      lerConfiguracaoDoTexto('---\npausa_longa_ligada: true\nlanche_minutos: 20\n---\n')
+    ).toMatchObject({ pausaLongaLigada: true, lancheMin: 20, almocoMin: 60 })
   })
 })
