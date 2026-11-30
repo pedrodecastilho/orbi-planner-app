@@ -46,7 +46,14 @@ export function lerConfiguracaoDoTexto(texto: string): ConfiguracaoDoPomodoro {
       1,
       LIMITE_DE_VOLTAS,
       p.voltasAtePausaLonga
-    )
+    ),
+    pausaLongaLigada:
+      typeof campos['pausa_longa_ligada'] === 'boolean'
+        ? campos['pausa_longa_ligada']
+        : p.pausaLongaLigada,
+    rotinaMin: inteiroEntre(campos['rotina_minutos'], 1, LIMITE_DE_MINUTOS, p.rotinaMin),
+    lancheMin: inteiroEntre(campos['lanche_minutos'], 1, LIMITE_DE_MINUTOS, p.lancheMin),
+    almocoMin: inteiroEntre(campos['almoco_minutos'], 1, LIMITE_DE_MINUTOS, p.almocoMin)
   }
 }
 

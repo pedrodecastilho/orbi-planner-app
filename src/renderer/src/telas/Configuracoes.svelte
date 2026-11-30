@@ -131,6 +131,16 @@
             onchange={(e) => aoMudarNumero('pausaMin', e)}
           />
         </label>
+        <div class="o-setting">
+          <span>Pausa longa</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.pausaLongaLigada}
+            aria-label="Fazer uma pausa longa depois da última volta"
+            onclick={() => config && salvar({ pausaLongaLigada: !config.pausaLongaLigada })}
+          ></button>
+        </div>
         <label class="o-setting">
           <span>Pausa longa (minutos)</span>
           <input
@@ -151,6 +161,43 @@
             max="12"
             value={config.voltasAtePausaLonga}
             onchange={(e) => aoMudarNumero('voltasAtePausaLonga', e)}
+          />
+        </label>
+      </section>
+
+      <section>
+        <h2 class="o-context">Blocos do dia</h2>
+        <label class="o-setting">
+          <span>Rotina da manhã (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.rotinaMin}
+            onchange={(e) => aoMudarNumero('rotinaMin', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Lanche (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.lancheMin}
+            onchange={(e) => aoMudarNumero('lancheMin', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Almoço (minutos)</span>
+          <input
+            class="o-number"
+            type="number"
+            min="1"
+            max="240"
+            value={config.almocoMin}
+            onchange={(e) => aoMudarNumero('almocoMin', e)}
           />
         </label>
       </section>

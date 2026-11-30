@@ -32,6 +32,8 @@ export function legendaDoAnel(e: EstadoDoRelogio): string {
       return `pausa · ${e.minutosDaFase} min`
     case 'pausa-longa':
       return `pausa longa · ${e.minutosDaFase} min`
+    case 'bloco':
+      return `de ${duracaoPorExtenso(e.minutosDaFase)}`
     default:
       return `pomodoro ${e.ciclo} de ${e.voltas}`
   }
@@ -81,4 +83,36 @@ export function rodapeDaPausa(e: EstadoDoRelogio): string {
   const hh = String(fim.getHours()).padStart(2, '0')
   const mm = String(fim.getMinutes()).padStart(2, '0')
   return `A pausa termina sozinha às ${hh}:${mm}`
+}
+
+/** "15 min", "1 h", "1 h 30 min". */
+export function duracaoPorExtenso(minutos: number): string {
+  if (minutos < 60) return `${minutos} min`
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+/** O relógio está num bloco do dia (rotina, lanche ou almoço)? */
+export function estaNoBloco(e: EstadoDoRelogio | null): boolean {
+  return e !== null && e.fase === 'bloco' && e.bloco !== null
+}
+
+export function nomeDoBloco(e: EstadoDoRelogio): string {
+  return e.bloco === 'rotina' ? 'Rotina da manhã' : e.bloco === 'lanche' ? 'Lanche' : 'Almoço'
+}
+
+/** A frase do bloco (voz do companheiro sereno). */
+export function fraseDoBloco(e: EstadoDoRelogio): string {
+  if (e.bloco === 'rotina') return e.correndo ? 'Rotina da manhã em andamento.' : 'Rotina pausada.'
+  return e.bloco === 'lanche' ? 'Hora do lanche.' : 'Hora do almoço.'
+}
+
+/** "Termina às 10:30" (some quando o relógio do bloco está pausado). */
+export function rodapeDoBloco(e: EstadoDoRelogio): string {
+  if (!e.correndo || e.fimEm === null) return 'O bloco está pausado.'
+  const fim = new Date(e.fimEm)
+  const hh = String(fim.getHours()).padStart(2, '0')
+  const mm = String(fim.getMinutes()).padStart(2, '0')
+  return `Termina às ${hh}:${mm}`
 }

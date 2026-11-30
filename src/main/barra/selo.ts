@@ -1,10 +1,12 @@
 // Desenha o selo (bolinha colorida) que fica no canto do ícone na barra de tarefas.
 // Devolve pixels BGRA, que é o formato de `nativeImage.createFromBitmap`. Sem Electron, para testar.
 
-/** As cores do tema A (claro) do design system: âmbar do foco e verde da pausa. */
+/** As cores do tema A (claro): âmbar do foco, verde da pausa, violeta da rotina e rosa das refeições. */
 export const CORES_DO_SELO = {
   foco: [0xc8, 0x74, 0x1f],
-  pausa: [0x45, 0x7a, 0x53]
+  pausa: [0x45, 0x7a, 0x53],
+  rotina: [0x6b, 0x5b, 0xb0],
+  refeicao: [0xb0, 0x48, 0x6e]
 } as const
 
 export const TAMANHO_DO_SELO = 16

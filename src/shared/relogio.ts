@@ -3,7 +3,10 @@
 
 import type { LembreteDaPausa } from './lembretes'
 
-export type Fase = 'parado' | 'foco' | 'pausa' | 'pausa-longa' | 'espera-volta'
+export type Fase = 'parado' | 'foco' | 'pausa' | 'pausa-longa' | 'espera-volta' | 'bloco'
+
+/** Os blocos do dia: contagens por duração, que você inicia (não têm horário fixo). */
+export type Bloco = 'rotina' | 'lanche' | 'almoco'
 
 export interface EstadoDoRelogio {
   fase: Fase
@@ -25,9 +28,11 @@ export interface EstadoDoRelogio {
   pausadoPor: 'voce' | 'sono' | null
   /** Lembretes recorrentes (água, alongar) que venceram e aparecem nesta pausa. */
   lembretes: LembreteDaPausa[]
+  /** Qual bloco do dia está contando (só na fase 'bloco'). */
+  bloco: Bloco | null
 }
 
-export type AcaoDoRelogio = 'alternar' | 'voltar' | 'zerar'
+export type AcaoDoRelogio = 'alternar' | 'voltar' | 'zerar' | 'rotina' | 'lanche' | 'almoco'
 
 /** Quanto falta agora (ms), nunca negativo. */
 export function restanteAgora(e: EstadoDoRelogio, agora: number): number {

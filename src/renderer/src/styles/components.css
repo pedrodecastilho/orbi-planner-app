@@ -40,6 +40,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-text); font-fa
 .o-ring__dot-core { fill: var(--color-bg); }
 .o-ring.is-pause .o-ring__arc { stroke: var(--color-pause); }
 .o-ring.is-pause .o-ring__dot { fill: var(--color-pause); }
+.o-ring.is-routine .o-ring__arc { stroke: var(--color-routine); }
+.o-ring.is-routine .o-ring__dot { fill: var(--color-routine); }
+.o-ring.is-meal .o-ring__arc { stroke: var(--color-meal); }
+.o-ring.is-meal .o-ring__dot { fill: var(--color-meal); }
+.o-chip--routine { background: var(--color-routine-soft); color: var(--color-routine-text); }
+.o-chip--meal { background: var(--color-meal-soft); color: var(--color-meal-text); }
 .o-ring.is-held .o-ring__dot { fill: var(--color-bg); stroke: var(--color-accent); stroke-width: var(--ring-stroke); }
 .o-ring__time { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .o-ring__time strong { font-size: 28px; line-height: 32px; font-weight: 400; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }

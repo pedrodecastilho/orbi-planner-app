@@ -4,7 +4,7 @@
 
 import { progresso, restanteAgora, type EstadoDoRelogio } from '../../shared/relogio'
 
-export type CorDoSelo = 'foco' | 'pausa'
+export type CorDoSelo = 'foco' | 'pausa' | 'rotina' | 'refeicao'
 
 export interface EstadoDaBarra {
   /** O selo no canto do ícone, ou null (parado: só a marca). */
@@ -50,6 +50,16 @@ export function estadoDaBarra(
       progresso: arredondado,
       dica: correndo ? `${tarefa} · ${restante}` : `${tarefa} · pausado em ${restante}`,
       descricaoDoSelo: correndo ? 'Foco' : 'Foco pausado'
+    }
+  }
+  if (e.fase === 'bloco' && e.bloco) {
+    const nome = { rotina: 'Rotina da manhã', lanche: 'Lanche', almoco: 'Almoço' }[e.bloco]
+    return {
+      selo: { cor: e.bloco === 'rotina' ? 'rotina' : 'refeicao', vazado: !e.correndo },
+      modo: e.correndo ? 'normal' : 'pausado',
+      progresso: arredondado,
+      dica: e.correndo ? `${nome} · ${restante}` : `${nome} · pausada em ${restante}`,
+      descricaoDoSelo: nome
     }
   }
   if (e.fase === 'espera-volta') {

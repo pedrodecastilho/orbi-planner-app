@@ -17,7 +17,11 @@ const config: ConfiguracaoDoPomodoro = {
   focoMin: 25,
   pausaMin: 5,
   pausaLongaMin: 15,
-  voltasAtePausaLonga: 4
+  voltasAtePausaLonga: 4,
+  pausaLongaLigada: true,
+  rotinaMin: 15,
+  lancheMin: 15,
+  almocoMin: 60
 }
 const T0 = 1_000_000_000_000
 

@@ -16,6 +16,8 @@
     segurado?: boolean
     /** A versão pequena da barra compacta: traço mais grosso e sem texto dentro. */
     compacto?: boolean
+    /** O anel de um bloco do dia: violeta (rotina) ou rosa (lanche e almoço). */
+    bloco?: 'rotina' | 'refeicao' | null
     /** Falso: o anel e o ponto pulam para o novo valor, sem andar (usado quando a próxima tarefa entra). */
     animar?: boolean
   }
@@ -26,6 +28,7 @@
     pausa = false,
     segurado = false,
     compacto = false,
+    bloco = null,
     animar = true
   }: Props = $props()
   const traco = $derived(compacto ? 22.86 : 3.64)
@@ -36,6 +39,8 @@
 <div
   class="o-ring"
   class:is-pause={pausa}
+  class:is-routine={bloco === 'rotina'}
+  class:is-meal={bloco === 'refeicao'}
   class:is-held={segurado}
   class:sem-transicao={!animar}
   role="progressbar"
