@@ -18,6 +18,7 @@ const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
 import type {
   EstadoInicial,
   FilaDeFoco,
+  ItemDaRotinaDoDia,
   PedidoDeCaptura,
   PedidoDeEdicao,
   Prioridade,
@@ -35,7 +36,7 @@ import { gravarCofreEscolhido, lerCofreEscolhido } from './configuracao'
 import { detectarCofreDoObsidian } from './cofre/detectar'
 import { cofreEstaPronto, prepararCofre } from './cofre/estrutura'
 import { fazerBackup, temBackupDeHoje, ultimoBackup } from './cofre/backup'
-import { montarFilaDeFoco } from './cofre/tarefas'
+import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from './cofre/tarefas'
 import { mudarStatusDaTarefa } from './cofre/status'
 import { ehTarefa, restaurarTarefa } from './cofre/restauro'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from './cofre/edicao'
@@ -121,6 +122,13 @@ export function registrarPedidos(): void {
     const resultado = prepararCofre(caminho)
     gravarCofreEscolhido(app.getPath('userData'), caminho)
     return resultado
+  })
+
+  // Os itens da rotina de hoje (a lista do bloco da Rotina da manhã).
+  ipcMain.handle('rotina-do-dia', (): ItemDaRotinaDoDia[] => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre) return []
+    return itensDaRotinaDoDia(lerTarefas(cofre).tarefas, dataComTracos(new Date()))
   })
 
   // A fila de tarefas: relida do cofre a cada pedido (o Markdown é a única fonte da verdade).

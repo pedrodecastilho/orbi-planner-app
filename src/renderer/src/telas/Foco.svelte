@@ -642,6 +642,7 @@
         depois={fila?.atual?.titulo ?? null}
         aoVoltar={voltarAoFocoDoRelogio}
         aoPausar={alternarRelogioDoBloco}
+        aoMudarItem={() => void atualizarFila()}
       />
     {:else if relogio && estaNaPausa(relogio)}
       <Pausa
