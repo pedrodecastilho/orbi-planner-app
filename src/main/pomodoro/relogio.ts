@@ -32,6 +32,8 @@ export interface OpcoesDoRelogio {
   aoDormir?: () => void
   /** Os lembretes recorrentes vencidos que devem aparecer na pausa que está começando. */
   lembretesDaPausa?: () => LembreteDaPausa[]
+  /** O estado com que o relógio começa (o que sobrou da última vez), em vez de parado. */
+  estadoInicial?: EstadoDoRelogio | null
   /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
   agora?: () => number
 }
@@ -64,7 +66,7 @@ export class Relogio {
     this.agora = opcoes.agora ?? Date.now
     this.ultimoPasso = this.agora()
     this.config = opcoes.lerConfiguracao()
-    this.estado = novoRelogio(this.config)
+    this.estado = opcoes.estadoInicial ?? novoRelogio(this.config)
   }
 
   estadoAtual(): EstadoDoRelogio {

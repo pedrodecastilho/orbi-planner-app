@@ -24,8 +24,8 @@ export interface EstadoDoRelogio {
   duracaoMs: number
   /** Tamanho dos ciclos, para os textos ("pausa · 5 min"). */
   minutosDaFase: number
-  /** Quem pausou o foco: você (Espaço) ou o computador, que dormiu. Null se não está pausado. */
-  pausadoPor: 'voce' | 'sono' | null
+  /** Quem pausou o foco: você (Espaço), o computador que dormiu ou o Orbi que foi fechado. Null se não está pausado. */
+  pausadoPor: 'voce' | 'sono' | 'reinicio' | null
   /** Lembretes recorrentes (água, alongar) que venceram e aparecem nesta pausa. */
   lembretes: LembreteDaPausa[]
   /** Qual bloco do dia está contando (só na fase 'bloco'). */

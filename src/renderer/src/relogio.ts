@@ -51,8 +51,12 @@ export function estaSegurado(e: EstadoDoRelogio | null): boolean {
 
 /** A linha de contexto do foco pausado: "Pausado por você" ou, se o computador dormiu, "Relógio pausado". */
 export function contextoDoFocoPausado(e: EstadoDoRelogio): string {
-  return e.pausadoPor === 'sono' ? 'Relógio pausado' : 'Pausado por você'
+  return e.pausadoPor === 'voce' ? 'Pausado por você' : 'Relógio pausado'
 }
+
+/** O aviso quando o Orbi foi fechado com o foco contando. */
+export const AVISO_DE_REINICIO =
+  'O Orbi foi fechado durante o foco. O relógio está pausado e o tempo fechado não conta.'
 
 /** O aviso quando o computador dormiu durante o foco (fato, depois ação). */
 export const AVISO_DE_SONO =

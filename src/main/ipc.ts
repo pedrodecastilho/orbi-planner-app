@@ -56,6 +56,7 @@ import {
   registrarPomodoroNoDiario,
   registrarSessaoNoDiario
 } from './cofre/diario'
+import { gravarRelogio, lerRelogioGuardado, restaurar } from './pomodoro/guardado'
 import { RastreadorDeSessoes, type SessaoDeFoco } from './pomodoro/sessoes'
 import { calcularResumo } from './cofre/resumo'
 import { criarBandeja } from './bandeja'
@@ -478,10 +479,14 @@ async function guardarSessao(sessao: SessaoDeFoco, comBackup: boolean): Promise<
 
 function registrarORelogio(): void {
   const sessoes = new RastreadorDeSessoes()
-  let anterior: EstadoDoRelogio | null = null
+  const pastaDeDados = app.getPath('userData')
+  // O relógio volta de onde parou (foco contando volta pausado; ver pomodoro/guardado.ts).
+  const inicial = restaurar(lerRelogioGuardado(pastaDeDados), Date.now())
+  let anterior: EstadoDoRelogio | null = inicial
   // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
   const recorrentes = new ControleDeRecorrentes(Date.now())
   const relogio = new Relogio({
+    estadoInicial: inicial,
     lembretesDaPausa: () => {
       const cofre = lerCofreEscolhido(app.getPath('userData'))
       return cofre ? recorrentes.coletar(lerLembretesDoCofre(cofre), new Date()) : []
@@ -490,6 +495,7 @@ function registrarORelogio(): void {
     aoMudar: (estado) => {
       const fechada = sessoes.observar(anterior, estado, Date.now(), tarefaEmFoco?.titulo ?? null)
       anterior = estado
+      gravarRelogio(pastaDeDados, estado, Date.now())
       if (fechada) void guardarSessao(fechada, true)
       for (const janela of BrowserWindow.getAllWindows()) {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
@@ -516,6 +522,12 @@ function registrarORelogio(): void {
     }
   })
   relogio.iniciar()
+  // De 5 em 5 segundos o Orbi marca que está vivo: é daí que o foco recomeça se o app for fechado de repente.
+  const batida = setInterval(
+    () => gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now()),
+    5000
+  )
+  app.on('before-quit', () => clearInterval(batida))
   // O botão na barra de tarefas (selo e progresso) acompanha o relógio, uma vez por segundo.
   const barra = setInterval(
     () => atualizarABarra(relogio.estadoAtual(), tarefaEmFoco?.titulo ?? null),
@@ -524,6 +536,7 @@ function registrarORelogio(): void {
   app.on('before-quit', () => clearInterval(barra))
   app.on('before-quit', () => {
     relogio.parar()
+    gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now())
     // Foco contando ao sair: a sessão acaba agora (sem backup, a gravação é na hora).
     const fechada = sessoes.encerrar(Date.now())
     if (fechada) void guardarSessao(fechada, false)
