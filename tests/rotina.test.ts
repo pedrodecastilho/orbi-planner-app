@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Tarefa } from '../src/shared/tipos'
 import { prepararCofre } from '../src/main/cofre/estrutura'
+import { itensDaRotinaDoDia } from '../src/main/cofre/tarefas'
 import {
   lerItensDaRotina,
   planejarRotina,
@@ -563,5 +564,58 @@ describe('prepararRotinaDoDia (com arquivos de verdade)', () => {
     renameSync(join(rotinas, 'Ler e-mails.md'), join(rotinas, 'Outro nome.md'))
     expect(prepararRotinaDoDia(cofre, sexta)).toMatchObject({ criadas: 0 })
     expect(readdirSync(rotinas)).toHaveLength(3)
+  })
+})
+
+describe('itens da rotina do dia (lista do bloco da Rotina da manhã)', () => {
+  const tarefa = (
+    arquivo: string,
+    titulo: string,
+    status: Tarefa['status'],
+    rotina: Tarefa['rotina']
+  ): Tarefa =>
+    ({
+      id: arquivo,
+      arquivo,
+      titulo,
+      status,
+      prioridade: null,
+      prazo: null,
+      projeto: null,
+      pomodoros: 0,
+      adiadaAte: null,
+      rotina
+    }) as Tarefa
+
+  it('lista só os itens de hoje, na ordem do Rotina.md, com o que já foi feito', () => {
+    const itens = itensDaRotinaDoDia(
+      [
+        tarefa('Rotinas/B.md', 'Responder mensagens', 'pendente', {
+          item: 'B',
+          data: '2026-11-30',
+          ordem: 1
+        }),
+        tarefa('Rotinas/A.md', 'Ler e-mails', 'concluida', {
+          item: 'A',
+          data: '2026-11-30',
+          ordem: 0
+        }),
+        tarefa('Rotinas/C.md', 'Fechar o mês', 'pendente', {
+          item: 'C',
+          data: '2026-11-27',
+          ordem: 2
+        }),
+        tarefa('Tarefas/D.md', 'Tarefa comum', 'pendente', null)
+      ],
+      '2026-11-30'
+    )
+    expect(itens).toEqual([
+      { arquivo: 'Rotinas/A.md', titulo: 'Ler e-mails', concluida: true },
+      { arquivo: 'Rotinas/B.md', titulo: 'Responder mensagens', concluida: false }
+    ])
+  })
+
+  it('sem rotina hoje, a lista é vazia', () => {
+    expect(itensDaRotinaDoDia([], '2026-11-30')).toEqual([])
   })
 })

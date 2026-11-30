@@ -12,6 +12,7 @@ import type {
   EstadoInicial,
   FilaDeFoco,
   PedidoDeCaptura,
+  ItemDaRotinaDoDia,
   PedidoDeEdicao,
   ResultadoDaEdicao,
   ResultadoDoAdiamento,
@@ -31,6 +32,7 @@ const api = {
     ipcRenderer.invoke('preparar-cofre', caminho),
   lerFila: (puladas: string[], acompanhando: Tarefa | null): Promise<FilaDeFoco> =>
     ipcRenderer.invoke('ler-fila', puladas, acompanhando),
+  lerRotinaDoDia: (): Promise<ItemDaRotinaDoDia[]> => ipcRenderer.invoke('rotina-do-dia'),
   restaurarTarefa: (tarefa: Tarefa): Promise<ResultadoSimples> =>
     ipcRenderer.invoke('restaurar-tarefa', tarefa),
   editarTarefa: (pedido: PedidoDeEdicao): Promise<ResultadoDaEdicao> =>

@@ -17,7 +17,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { FilaDeFoco, Mudanca, Prioridade, StatusTarefa, Tarefa } from '../../shared/tipos'
+import type {
+  FilaDeFoco,
+  ItemDaRotinaDoDia,
+  Mudanca,
+  Prioridade,
+  StatusTarefa,
+  Tarefa
+} from '../../shared/tipos'
 import { dataComTracos } from './datas'
 import { PASTA_DE_TAREFAS, arquivoNaPasta, nomeSimples, pastaDasNotas } from './caminhos'
 import { cofreEstaPronto } from './estrutura'
@@ -218,6 +225,14 @@ export function descobrirMudanca(todas: Tarefa[], antes: Tarefa): Mudanca | null
     agora.prazo !== antes.prazo ||
     agora.adiadaAte !== antes.adiadaAte
   return mudou ? { tipo: 'alterada', tarefa: agora } : null
+}
+
+/** Os itens da rotina de `hoje` (AAAA-MM-DD), na ordem do Rotina.md, feitos ou não. */
+export function itensDaRotinaDoDia(tarefas: Tarefa[], hoje: string): ItemDaRotinaDoDia[] {
+  return tarefas
+    .filter((t) => t.rotina !== null && t.rotina.data === hoje)
+    .sort((a, b) => (a.rotina?.ordem ?? Infinity) - (b.rotina?.ordem ?? Infinity))
+    .map((t) => ({ arquivo: t.arquivo, titulo: t.titulo, concluida: t.status === 'concluida' }))
 }
 
 /** "2 de 4": quantos itens da rotina de hoje já foram concluídos, mais o que está em foco. */

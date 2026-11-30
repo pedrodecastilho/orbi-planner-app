@@ -66,6 +66,14 @@ export interface Tarefa {
   rotina: { item: string; data: string | null; ordem: number | null } | null
 }
 
+/** Um item da rotina de hoje, para a lista do bloco da Rotina da manhã. */
+export interface ItemDaRotinaDoDia {
+  /** A nota do item (para marcar como feito). */
+  arquivo: string
+  titulo: string
+  concluida: boolean
+}
+
 /** O que a tela de foco mostra: a tarefa de agora, a seguinte e quantas há na fila. */
 export interface FilaDeFoco {
   /** A pasta do cofre existe e tem a pasta Orbi? Se não, a tela mostra "Não encontrei o cofre". */
