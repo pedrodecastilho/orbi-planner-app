@@ -9,16 +9,28 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type { ComandoDaBandeja } from '../shared/bandeja'
-import { gravarPosicao, lerPosicao, posicaoVisivel } from './posicao'
+import type { DirecaoDaExpansao } from '../shared/configuracoes'
+import { gravarPosicao, lerPosicao, posicaoVisivel, yDaBarra, yDaJanelaPelaBarra } from './posicao'
 
 // Tamanhos do design system (size-window-width x size-window-height e size-compact-height).
 const LARGURA = 360
 const ALTURA = 560
 const ALTURA_COMPACTA = 56
 
+export interface OpcoesDaJanela {
+  /** A janela fica por cima das outras. */
+  semprePorCima: boolean
+  /** Para onde ela cresce ao expandir: a borda do outro lado fica parada. */
+  expandirPara: DirecaoDaExpansao
+}
+
 let janela: BrowserWindow | null = null
 let compacto = false
 let saindo = false
+let opcoes: OpcoesDaJanela = { semprePorCima: true, expandirPara: 'cima' }
+// Ao expandir para cima, a borda de baixo onde a barra estava (para voltar ao mesmo lugar ao recolher,
+// mesmo se a janela cheia teve de ser empurrada para caber na tela).
+let bordaDeBaixoDaBarra: number | null = null
 
 export function estaCompacto(): boolean {
   return compacto
@@ -37,12 +49,33 @@ function avisarOModo(): void {
   janelaPrincipal()?.webContents.send('compacto-mudou', compacto)
 }
 
-/** Troca entre a janela cheia e a barra compacta. A posição (canto de cima) não muda. */
+/** Aplica as opções das Configurações (sempre por cima, direção da expansão). */
+export function aplicarOpcoesDaJanela(novas: OpcoesDaJanela): void {
+  opcoes = novas
+  janelaPrincipal()?.setAlwaysOnTop(novas.semprePorCima)
+}
+
+/**
+ * Troca entre a janela cheia e a barra compacta. Expandindo "para baixo", o canto de cima não muda;
+ * "para cima", a borda de baixo não muda (a janela não sai da tela por cima).
+ */
 export function definirCompacto(ligado: boolean): void {
   const j = janelaPrincipal()
   if (!j || compacto === ligado) return
   compacto = ligado
+  const antes = j.getBounds()
   j.setContentSize(LARGURA, ligado ? ALTURA_COMPACTA : ALTURA)
+  if (opcoes.expandirPara === 'cima') {
+    const depois = j.getBounds()
+    const borda =
+      ligado && bordaDeBaixoDaBarra !== null ? bordaDeBaixoDaBarra : antes.y + antes.height
+    if (!ligado) bordaDeBaixoDaBarra = borda
+    else bordaDeBaixoDaBarra = null
+    const topoDaTela = screen.getDisplayMatching(antes).workArea.y
+    j.setPosition(antes.x, Math.max(topoDaTela, borda - depois.height))
+  } else {
+    bordaDeBaixoDaBarra = null
+  }
   avisarOModo()
 }
 
@@ -73,17 +106,24 @@ export function enviarComando(comando: ComandoDaBandeja): void {
   janelaPrincipal()?.webContents.send('comando-da-bandeja', comando)
 }
 
-export function criarJanela(opcoes: { recolhida: boolean }): void {
+export function criarJanela(inicio: { recolhida: boolean } & OpcoesDaJanela): void {
+  opcoes = { semprePorCima: inicio.semprePorCima, expandirPara: inicio.expandirPara }
   const pastaDeDados = app.getPath('userData')
   const guardada = lerPosicao(pastaDeDados)
   const areas = screen.getAllDisplays().map((d) => d.workArea)
+  // A posição guardada é a da barra compacta; a janela cheia, ao expandir para cima, começa mais alto.
+  const altura = inicio.recolhida ? ALTURA_COMPACTA : ALTURA
+  const candidata = guardada && {
+    x: guardada.x,
+    y: yDaJanelaPelaBarra(guardada.y, altura, ALTURA_COMPACTA, opcoes.expandirPara)
+  }
   const posicao =
-    guardada && posicaoVisivel(guardada, LARGURA, ALTURA, areas) ? guardada : undefined
+    candidata && posicaoVisivel(candidata, LARGURA, altura, areas) ? candidata : undefined
 
-  compacto = opcoes.recolhida
+  compacto = inicio.recolhida
   janela = new BrowserWindow({
     width: LARGURA,
-    height: opcoes.recolhida ? ALTURA_COMPACTA : ALTURA,
+    height: inicio.recolhida ? ALTURA_COMPACTA : ALTURA,
     ...posicao,
     // 360 x 560 é o tamanho da ÁREA DA TELA (como no design system), sem contar a barra do Windows.
     useContentSize: true,
@@ -91,6 +131,7 @@ export function criarJanela(opcoes: { recolhida: boolean }): void {
     show: false, // só mostra quando a tela estiver pronta, para não piscar em branco
     autoHideMenuBar: true,
     icon,
+    alwaysOnTop: opcoes.semprePorCima,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // A tela roda isolada do Node.js: só enxerga o que a ponte (preload) expõe.
@@ -104,7 +145,7 @@ export function criarJanela(opcoes: { recolhida: boolean }): void {
   const esta = janela
 
   // Aberto pelo Windows ao ligar o computador: aparece recolhido, sem tomar o foco.
-  esta.on('ready-to-show', () => (opcoes.recolhida ? esta.showInactive() : esta.show()))
+  esta.on('ready-to-show', () => (inicio.recolhida ? esta.showInactive() : esta.show()))
 
   // O X só esconde: o relógio e os lembretes continuam. Sair de verdade é pelo menu da bandeja.
   esta.on('close', (evento) => {
@@ -120,7 +161,11 @@ export function criarJanela(opcoes: { recolhida: boolean }): void {
     esperando = setTimeout(() => {
       if (esta.isDestroyed() || esta.isMinimized()) return
       const [x, y] = esta.getPosition()
-      gravarPosicao(pastaDeDados, { x, y })
+      const alturaDoConteudo = esta.getContentBounds().height
+      gravarPosicao(pastaDeDados, {
+        x,
+        y: yDaBarra(y, alturaDoConteudo, ALTURA_COMPACTA, opcoes.expandirPara)
+      })
     }, 500)
   })
   esta.on('closed', () => {

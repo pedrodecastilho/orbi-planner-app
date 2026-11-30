@@ -46,6 +46,8 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const somEncerrar = campos['som_encerrar_o_dia']
   const iniciar = campos['iniciar_com_o_windows']
   const recolher = campos['recolher_ao_perder_o_foco']
+  const sempre = campos['sempre_por_cima']
+  const direcao = campos['expandir_para']
   return {
     ...pomodoro,
     fimDoDia: hora === null ? p.fimDoDia : horaDosMinutos(hora),
@@ -56,7 +58,9 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
     somConcluir: typeof somConcluir === 'boolean' ? somConcluir : p.somConcluir,
     somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar,
     iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
-    recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco
+    recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco,
+    semprePorCima: typeof sempre === 'boolean' ? sempre : p.semprePorCima,
+    expandirPara: direcao === 'cima' || direcao === 'baixo' ? direcao : p.expandirPara
   }
 }
 
@@ -83,7 +87,9 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   somConcluir: 'som_concluir_tarefa',
   somEncerrar: 'som_encerrar_o_dia',
   iniciarComWindows: 'iniciar_com_o_windows',
-  recolherAoPerderOFoco: 'recolher_ao_perder_o_foco'
+  recolherAoPerderOFoco: 'recolher_ao_perder_o_foco',
+  semprePorCima: 'sempre_por_cima',
+  expandirPara: 'expandir_para'
 }
 
 /** O texto de Configuracoes.md com os campos do pedido trocados. Não mexe em disco. */

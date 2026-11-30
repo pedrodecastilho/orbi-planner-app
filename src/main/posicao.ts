@@ -56,3 +56,26 @@ export function posicaoVisivel(
     return w >= 100 && h >= 40
   })
 }
+
+/**
+ * A posição que guardamos é a da BARRA compacta (o canto de cima dela). Quando a janela cresce para
+ * cima, a borda de baixo é a que fica parada, então o canto de cima da janela cheia está mais alto.
+ */
+export function yDaBarra(
+  yDaJanela: number,
+  alturaDaJanela: number,
+  alturaDaBarra: number,
+  direcao: 'cima' | 'baixo'
+): number {
+  return direcao === 'cima' ? yDaJanela + alturaDaJanela - alturaDaBarra : yDaJanela
+}
+
+/** O contrário de `yDaBarra`: onde fica o canto de cima de uma janela de certa altura. */
+export function yDaJanelaPelaBarra(
+  yDaBarra: number,
+  alturaDaJanela: number,
+  alturaDaBarra: number,
+  direcao: 'cima' | 'baixo'
+): number {
+  return direcao === 'cima' ? yDaBarra + alturaDaBarra - alturaDaJanela : yDaBarra
+}

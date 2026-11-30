@@ -17,7 +17,13 @@ export interface Configuracoes {
   iniciarComWindows: boolean
   /** A janela encolhe para a barra compacta 1 s depois de perder o foco. */
   recolherAoPerderOFoco: boolean
+  /** A janela fica por cima das outras. */
+  semprePorCima: boolean
+  /** Para onde a janela cresce ao expandir: a borda do outro lado fica parada. */
+  expandirPara: DirecaoDaExpansao
 }
+
+export type DirecaoDaExpansao = 'cima' | 'baixo'
 
 export const CONFIGURACOES_PADRAO: Configuracoes = {
   focoMin: 25,
@@ -29,7 +35,9 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   somConcluir: false,
   somEncerrar: false,
   iniciarComWindows: false,
-  recolherAoPerderOFoco: true
+  recolherAoPerderOFoco: true,
+  semprePorCima: true,
+  expandirPara: 'cima'
 }
 
 export const LIMITE_DE_MINUTOS = 240
@@ -101,12 +109,18 @@ export function conferirPedido(
     'somConcluir',
     'somEncerrar',
     'iniciarComWindows',
-    'recolherAoPerderOFoco'
+    'recolherAoPerderOFoco',
+    'semprePorCima'
   ] as const) {
     if (!(campo in p)) continue
     const lido = p[campo]
     if (typeof lido !== 'boolean') return { ok: false, erro: 'Pedido inválido.' }
     valor[campo] = lido
+  }
+  if ('expandirPara' in p) {
+    const lido = p['expandirPara']
+    if (lido !== 'cima' && lido !== 'baixo') return { ok: false, erro: 'Pedido inválido.' }
+    valor.expandirPara = lido
   }
   return { ok: true, valor }
 }

@@ -63,6 +63,8 @@ som_concluir_tarefa: false
 som_encerrar_o_dia: false
 iniciar_com_o_windows: false
 recolher_ao_perder_o_foco: true
+sempre_por_cima: true
+expandir_para: cima
 ---
 
 # Configurações

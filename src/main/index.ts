@@ -5,7 +5,15 @@ import { app, BrowserWindow } from 'electron'
 import { is, optimizer } from '@electron-toolkit/utils'
 import { registrarPedidos } from './ipc'
 import { criarJanela, marcarSaida, mostrarAJanela } from './janela'
+import { lerCofreEscolhido } from './configuracao'
+import { lerConfiguracoes } from './cofre/configuracoes'
 import { abertoPeloWindows } from './sistema/inicio'
+
+// As opções da janela vêm das Configurações do cofre (ou do padrão, antes de escolher o cofre).
+function opcoesDaJanela(): { semprePorCima: boolean; expandirPara: 'cima' | 'baixo' } {
+  const c = lerConfiguracoes(lerCofreEscolhido(app.getPath('userData')))
+  return { semprePorCima: c.semprePorCima, expandirPara: c.expandirPara }
+}
 
 // Uma cópia só do Orbi: abrir de novo (atalho, Iniciar) traz a janela da que já está rodando,
 // escondida na bandeja ou não.
@@ -25,7 +33,7 @@ if (!app.requestSingleInstanceLock()) {
     })
 
     registrarPedidos()
-    criarJanela({ recolhida: abertoPeloWindows() })
+    criarJanela({ recolhida: abertoPeloWindows(), ...opcoesDaJanela() })
   })
 
   // Desligar ou reiniciar o Windows com o Orbi aberto: deixa fechar, sem esconder na bandeja.
@@ -35,6 +43,8 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit())
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) criarJanela({ recolhida: false })
+    if (BrowserWindow.getAllWindows().length === 0) {
+      criarJanela({ recolhida: false, ...opcoesDaJanela() })
+    }
   })
 }
