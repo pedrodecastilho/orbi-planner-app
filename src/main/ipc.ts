@@ -43,7 +43,7 @@ import { ControleDeFixos } from './lembretes/fixos'
 import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
 import { calcularResumo } from './cofre/resumo'
 import { criarBandeja } from './bandeja'
-import { definirCompacto, estaCompacto, mostrarAJanela } from './janela'
+import { aplicarOpcoesDaJanela, definirCompacto, estaCompacto, mostrarAJanela } from './janela'
 import { aplicarInicioComWindows } from './sistema/inicio'
 import { restanteAgora } from '../shared/relogio'
 import { camposInvalidos, lerConfiguracoes, salvarConfiguracoes } from './cofre/configuracoes'
@@ -256,7 +256,13 @@ export function registrarPedidos(): void {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
     const resultado = salvarConfiguracoes(cofre, pedido)
-    if (resultado.ok) aplicarInicioComWindows(resultado.configuracoes.iniciarComWindows)
+    if (resultado.ok) {
+      aplicarInicioComWindows(resultado.configuracoes.iniciarComWindows)
+      aplicarOpcoesDaJanela({
+        semprePorCima: resultado.configuracoes.semprePorCima,
+        expandirPara: resultado.configuracoes.expandirPara
+      })
+    }
     return resultado
   })
 

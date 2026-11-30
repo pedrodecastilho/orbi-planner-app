@@ -223,6 +223,35 @@
       <section>
         <h2 class="o-context">Janela</h2>
         <div class="o-setting">
+          <span>Sempre por cima</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.semprePorCima}
+            aria-label="Manter a janela por cima das outras"
+            onclick={() => config && salvar({ semprePorCima: !config.semprePorCima })}
+          ></button>
+        </div>
+        <div class="o-setting">
+          <span id="config-expandir">Expandir para</span>
+          <div class="o-segmented" role="radiogroup" aria-labelledby="config-expandir">
+            <button
+              role="radio"
+              aria-checked={config.expandirPara === 'cima'}
+              onclick={() => salvar({ expandirPara: 'cima' })}
+            >
+              Cima
+            </button>
+            <button
+              role="radio"
+              aria-checked={config.expandirPara === 'baixo'}
+              onclick={() => salvar({ expandirPara: 'baixo' })}
+            >
+              Baixo
+            </button>
+          </div>
+        </div>
+        <div class="o-setting">
           <span>Recolher ao sair da janela</span>
           <button
             class="o-toggle"

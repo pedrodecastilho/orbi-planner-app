@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gravarPosicao, lerPosicao, posicaoVisivel } from '../src/main/posicao'
+import {
+  gravarPosicao,
+  lerPosicao,
+  posicaoVisivel,
+  yDaBarra,
+  yDaJanelaPelaBarra
+} from '../src/main/posicao'
 import { conferirPedido, CONFIGURACOES_PADRAO } from '../src/shared/configuracoes'
 import { lerConfiguracoesDoTexto } from '../src/main/cofre/configuracoes'
 
@@ -63,5 +69,39 @@ describe('configurações da janela', () => {
       iniciarComWindows: true,
       recolherAoPerderOFoco: false
     })
+  })
+})
+
+describe('janela: sempre por cima e direção da expansão', () => {
+  it('os padrões são sempre por cima e expandir para cima', () => {
+    expect(CONFIGURACOES_PADRAO.semprePorCima).toBe(true)
+    expect(CONFIGURACOES_PADRAO.expandirPara).toBe('cima')
+  })
+
+  it('confere o pedido', () => {
+    expect(conferirPedido({ semprePorCima: false, expandirPara: 'baixo' })).toEqual({
+      ok: true,
+      valor: { semprePorCima: false, expandirPara: 'baixo' }
+    })
+    expect(conferirPedido({ expandirPara: 'lado' })).toMatchObject({ ok: false })
+    expect(conferirPedido({ semprePorCima: 'sim' })).toMatchObject({ ok: false })
+  })
+
+  it('lê do texto e usa o padrão se estiver inválido', () => {
+    expect(
+      lerConfiguracoesDoTexto('---\nsempre_por_cima: false\nexpandir_para: baixo\n---\n')
+    ).toMatchObject({ semprePorCima: false, expandirPara: 'baixo' })
+    expect(lerConfiguracoesDoTexto('---\nexpandir_para: lado\n---\n')).toMatchObject({
+      semprePorCima: true,
+      expandirPara: 'cima'
+    })
+  })
+
+  it('a posição guardada é a da barra: para cima, a janela cheia começa 504 px mais alto', () => {
+    expect(yDaJanelaPelaBarra(900, 560, 56, 'cima')).toBe(396)
+    expect(yDaBarra(396, 560, 56, 'cima')).toBe(900)
+    expect(yDaJanelaPelaBarra(900, 56, 56, 'cima')).toBe(900)
+    expect(yDaJanelaPelaBarra(900, 560, 56, 'baixo')).toBe(900)
+    expect(yDaBarra(900, 560, 56, 'baixo')).toBe(900)
   })
 })
