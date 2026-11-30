@@ -22,6 +22,7 @@
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import {
+    AVISO_DE_REINICIO,
     AVISO_DE_SONO,
     contextoDoFocoPausado,
     duracaoPorExtenso,
@@ -471,7 +472,10 @@
     void atualizarFila()
     conferirAConfiguracao()
     void window.api.backupDoDia().then(aplicar)
-    void window.api.lerRelogio().then((e) => (relogio = e))
+    void window.api.lerRelogio().then((e) => {
+      relogio = e
+      if (e.pausadoPor === 'reinicio') mostrarAviso({ texto: AVISO_DE_REINICIO }, 10)
+    })
     void window.api.lerLembretesAtivos().then((ativos) => (lembretes = ativos))
     const pararLembretes = window.api.aoMudarOsLembretes((ativos) => (lembretes = ativos))
     void window.api.lerFimDoDiaAtivo().then((a) => (fimDoDia = a))
