@@ -30,6 +30,7 @@
   import Anel from './Anel.svelte'
   import Pausa from './Pausa.svelte'
   import { descreverPrazo, linhaDeContexto } from '../tarefa'
+  import { temposDaTroca, type FaseDaTroca } from '../troca'
 
   interface Props {
     aoEscolherOutraPasta: () => void
@@ -180,6 +181,35 @@
     void atualizarFila()
   }
 
+  // ---- A troca de tarefa (concluir ou pular): o anel fecha, a tarefa sai, a próxima entra ----
+  let troca = $state<FaseDaTroca>('repouso')
+  // Ao concluir, o anel fecha por inteiro antes de a tarefa sair.
+  let anelFechado = $state(false)
+
+  const esperar = (ms: number): Promise<void> => new Promise((fim) => setTimeout(fim, ms))
+  const tempos = (): ReturnType<typeof temposDaTroca> =>
+    temposDaTroca(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+  async function sairDaTarefa(fecharOAnel: boolean): Promise<void> {
+    const t = tempos()
+    if (fecharOAnel) {
+      anelFechado = true
+      if (t.anel > 0) {
+        troca = 'fechando'
+        await esperar(t.anel)
+      }
+    }
+    troca = 'saindo'
+    await esperar(t.saida)
+  }
+
+  async function entrarNaProxima(): Promise<void> {
+    troca = 'entrando'
+    anelFechado = false
+    await esperar(tempos().entrada)
+    troca = 'repouso'
+  }
+
   // ---- Concluir e Pular ----
   let ocupado = $state(false)
 
@@ -187,15 +217,23 @@
     const tarefa = fila?.atual
     if (!tarefa || ocupado || popupAberto) return
     ocupado = true
-    const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
-    if (resultado.ok) {
-      avisarDaConclusao(tarefa, resultado.statusAnterior)
-    } else {
-      // Não gravou: a mudança fica guardada na faixa, com "Tentar de novo".
-      falhaAoSalvar = { tarefa: $state.snapshot(tarefa), mensagem: resultado.erro }
+    try {
+      const resultado = await window.api.mudarStatus(tarefa.arquivo, 'concluida')
+      if (resultado.ok) {
+        avisarDaConclusao(tarefa, resultado.statusAnterior)
+        await sairDaTarefa(true)
+        await atualizarFila()
+        await entrarNaProxima()
+      } else {
+        // Não gravou: a mudança fica guardada na faixa, com "Tentar de novo".
+        falhaAoSalvar = { tarefa: $state.snapshot(tarefa), mensagem: resultado.erro }
+        await atualizarFila()
+      }
+    } finally {
+      troca = 'repouso'
+      anelFechado = false
+      ocupado = false
     }
-    await atualizarFila()
-    ocupado = false
   }
 
   function avisarDaConclusao(tarefa: Tarefa, anterior: StatusTarefa): void {
@@ -241,6 +279,7 @@
   async function pular(): Promise<void> {
     const tarefa = fila?.atual
     if (!tarefa || ocupado || popupAberto || (fila?.naFila ?? 0) < 2) return
+    ocupado = true
     const antes = [...puladas]
     puladas = [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo]
     mostrarAviso(
@@ -253,7 +292,14 @@
       },
       6
     )
-    await atualizarFila()
+    try {
+      await sairDaTarefa(false)
+      await atualizarFila()
+      await entrarNaProxima()
+    } finally {
+      troca = 'repouso'
+      ocupado = false
+    }
   }
 
   // ---- Relógio do Pomodoro (o relógio vive no processo principal; aqui só mostramos e pedimos) ----
@@ -543,7 +589,7 @@
       </div>
     {/if}
     {#if aviso}
-      <div class="o-banner faixa" role="status">
+      <div class="o-banner toast" role="status">
         <span>{aviso.texto}</span>
         {#if aviso.desfazer}
           <div class="o-banner__actions">
@@ -562,7 +608,11 @@
     {:else}
       <div class="o-panel miolo">
         {#if fila?.atual}
-          <div class="agora">
+          <div
+            class="agora"
+            class:saindo={troca === 'saindo'}
+            class:entrando={troca === 'entrando'}
+          >
             <p class="o-context">
               {segurado && relogio?.fase === 'foco'
                 ? contextoDoFocoPausado(relogio)
@@ -570,10 +620,11 @@
             </p>
             {#if relogio}
               <Anel
-                progresso={calcularProgresso(relogio, agoraMs)}
+                progresso={anelFechado ? 1 : calcularProgresso(relogio, agoraMs)}
                 tempo={formatarTempo(restanteAgora(relogio, agoraMs))}
                 legenda={legendaDoAnel(relogio)}
                 {segurado}
+                animar={troca !== 'entrando'}
               />
             {/if}
             <button class="o-task titulo" onclick={abrirEdicao} title="Editar (Ctrl+E)">
@@ -691,6 +742,8 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    /* O aviso (toast) flutua sobre a janela, ancorado nesta caixa. */
+    position: relative;
   }
   /* A janela tem pouca altura: o painel encolhe e, só se o título for muito longo, rola por dentro. */
   .miolo {
@@ -740,6 +793,79 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+  /* Aviso temporário (Concluída, Pulada...): flutua por cima do rodapé e não empurra a tela. */
+  .toast {
+    position: absolute;
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 10;
+    box-sizing: border-box;
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    font-size: 14px;
+    line-height: 20px;
+    background: var(--color-surface-raised);
+    border: var(--border-width) solid var(--color-line);
+    box-shadow: var(--shadow-float);
+    animation: entrar-aviso var(--duration-enter) var(--ease-out);
+  }
+  @keyframes entrar-aviso {
+    from {
+      opacity: 0;
+      transform: translateY(var(--distance-move));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* A tarefa sai subindo (200 ms) e a próxima entra de baixo (300 ms). */
+  .agora.saindo {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-move)));
+    transition:
+      opacity var(--duration-exit) var(--ease-in),
+      transform var(--duration-exit) var(--ease-in);
+  }
+  .agora.entrando {
+    animation: entrar-tarefa var(--duration-enter) var(--ease-out);
+  }
+  @keyframes entrar-tarefa {
+    from {
+      opacity: 0;
+      transform: translateY(var(--distance-move));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Com "reduzir animações": nada se desloca, só a opacidade muda (100 ms). */
+  @media (prefers-reduced-motion: reduce) {
+    .agora.saindo {
+      transform: none;
+      transition: opacity var(--duration-instant) var(--ease-in);
+    }
+    .agora.entrando {
+      animation: entrar-tarefa-reduzido var(--duration-instant) var(--ease-out);
+    }
+    .toast {
+      animation: entrar-tarefa-reduzido var(--duration-instant) var(--ease-out);
+    }
+  }
+  @keyframes entrar-tarefa-reduzido {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   .links {
     display: flex;

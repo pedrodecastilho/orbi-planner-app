@@ -34,6 +34,8 @@ body { margin: 0; background: var(--color-bg); color: var(--color-text); font-fa
 .o-ring svg { width: 100%; height: 100%; display: block; }
 .o-ring__track { fill: none; stroke: var(--color-surface); stroke-width: var(--ring-stroke); }
 .o-ring__arc { fill: none; stroke: var(--color-accent); stroke-width: var(--ring-stroke); stroke-linecap: round; transition: stroke-dashoffset var(--duration-ring) var(--ease-ring); }
+.o-ring__orbit { transform-origin: 80px 80px; transition: transform var(--duration-ring) var(--ease-ring); }
+.o-ring.sem-transicao .o-ring__arc, .o-ring.sem-transicao .o-ring__orbit { transition: none; }
 .o-ring__dot { fill: var(--color-accent); }
 .o-ring__dot-core { fill: var(--color-bg); }
 .o-ring.is-pause .o-ring__arc { stroke: var(--color-pause); }
@@ -111,5 +113,5 @@ body { margin: 0; background: var(--color-bg); color: var(--color-text); font-fa
 .o-banner__actions a:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus-ring); outline-offset: 2px; }
 .o-dot { width: var(--size-dot); height: var(--size-dot); border-radius: var(--radius-full); background: var(--color-accent); flex: none; display: inline-block; }
 
-@media (prefers-reduced-motion: reduce) { .o-button, .o-ring__arc, .o-toggle, .o-segmented button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .o-button, .o-ring__arc, .o-ring__orbit, .o-toggle, .o-segmented button { transition: none; } }
 @media (forced-colors: active) { .o-chip, .o-button--secondary, .o-toggle, .o-banner, .o-number { border: 1px solid CanvasText; } .o-segmented button[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; } .o-dot { background: Highlight; } .o-ring__arc { stroke: Highlight; } .o-ring__dot { fill: Highlight; } }
