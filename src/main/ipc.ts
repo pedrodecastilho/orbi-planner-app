@@ -50,7 +50,13 @@ import { somarPomodoro } from './cofre/pomodoros'
 import { atualizarModeloAntigoDosLembretes, lerLembretesDoCofre } from './lembretes/formato'
 import { ControleDeRecorrentes } from './lembretes/recorrentes'
 import { ControleDeFixos } from './lembretes/fixos'
-import { gravarFimDoDia, registrarLembreteFeito, registrarPomodoroNoDiario } from './cofre/diario'
+import {
+  gravarFimDoDia,
+  registrarLembreteFeito,
+  registrarPomodoroNoDiario,
+  registrarSessaoNoDiario
+} from './cofre/diario'
+import { RastreadorDeSessoes, type SessaoDeFoco } from './pomodoro/sessoes'
 import { calcularResumo } from './cofre/resumo'
 import { criarBandeja } from './bandeja'
 import { atualizarABarra } from './barra/barra'
@@ -462,7 +468,17 @@ async function contarNoDiario(): Promise<void> {
   registrarPomodoroNoDiario(cofre, lerConfiguracaoDoCofre(cofre).focoMin)
 }
 
+// Cada trecho de foco numa tarefa vira uma linha no Diário (e o resumo soma por tarefa).
+async function guardarSessao(sessao: SessaoDeFoco, comBackup: boolean): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  if (comBackup) await executarBackup(false)
+  registrarSessaoNoDiario(cofre, sessao)
+}
+
 function registrarORelogio(): void {
+  const sessoes = new RastreadorDeSessoes()
+  let anterior: EstadoDoRelogio | null = null
   // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
   const recorrentes = new ControleDeRecorrentes(Date.now())
   const relogio = new Relogio({
@@ -472,6 +488,9 @@ function registrarORelogio(): void {
     },
     lerConfiguracao: () => lerConfiguracaoDoCofre(lerCofreEscolhido(app.getPath('userData'))),
     aoMudar: (estado) => {
+      const fechada = sessoes.observar(anterior, estado, Date.now(), tarefaEmFoco?.titulo ?? null)
+      anterior = estado
+      if (fechada) void guardarSessao(fechada, true)
       for (const janela of BrowserWindow.getAllWindows()) {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
       }
@@ -503,7 +522,12 @@ function registrarORelogio(): void {
     1000
   )
   app.on('before-quit', () => clearInterval(barra))
-  app.on('before-quit', () => relogio.parar())
+  app.on('before-quit', () => {
+    relogio.parar()
+    // Foco contando ao sair: a sessão acaba agora (sem backup, a gravação é na hora).
+    const fechada = sessoes.encerrar(Date.now())
+    if (fechada) void guardarSessao(fechada, false)
+  })
 
   // A tela avisa qual tarefa está em foco (ou null se não há nenhuma).
   ipcMain.handle('tarefa-em-foco', (_evento, tarefa: unknown): void => {

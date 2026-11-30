@@ -30,6 +30,7 @@ const resumoBase: ResumoDoDia = {
   adiadas: 1,
   pomodoros: 7,
   focoMinutos: 175,
+  tempoPorTarefa: [],
   lembretes: { Água: 5 }
 }
 
