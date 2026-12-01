@@ -5,6 +5,7 @@ import { app } from 'electron'
 import { lerCofreEscolhido } from '../configuracao'
 import { lerConfiguracoes } from '../cofre/configuracoes'
 import { aplicarInicioComWindows } from '../sistema/inicio'
+import { trocarAtalho } from '../atalho'
 import { registrarOBackup } from './backup'
 import { registrarOCofre } from './cofre'
 import { registrarAsConfiguracoes } from './configuracoes'
@@ -19,6 +20,8 @@ export function registrarPedidos(): void {
   // "Iniciar com o Windows" segue o que está nas Configurações (só vale no app instalado).
   const cofreAtual = lerCofreEscolhido(app.getPath('userData'))
   if (cofreAtual) aplicarInicioComWindows(lerConfiguracoes(cofreAtual).iniciarComWindows)
+  // O atalho global de captura (padrão Ctrl+Alt+O). Se outro programa já usa, fica sem atalho.
+  trocarAtalho(lerConfiguracoes(cofreAtual).atalhoDeCaptura)
 
   registrarORelogio()
   registrarOsLembretesFixos()

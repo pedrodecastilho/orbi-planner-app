@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { ATALHO_PADRAO, atalhoDaTecla } from '../../../shared/atalho'
   import type { Configuracoes } from '../../../shared/configuracoes'
   import type { InfoDoBackup } from '../../../shared/tipos'
   import { avisoDeTamanho, descreverBackup } from '../backup'
@@ -65,6 +66,28 @@
     await salvar({ familiaDeSom: familia })
     if (config?.familiaDeSom === familia) tocarSom('lembrete', config.volume / 100, familia)
   }
+
+  // ---- Atalho global de captura ----
+  let gravandoAtalho = $state(false)
+
+  // Enquanto espera a combinação, tudo que for apertado é a combinação (nada mais reage a ela).
+  $effect(() => {
+    if (!gravandoAtalho) return
+    const aoApertar = (evento: KeyboardEvent): void => {
+      evento.preventDefault()
+      evento.stopPropagation()
+      if (evento.key === 'Escape') {
+        gravandoAtalho = false
+        return
+      }
+      const atalho = atalhoDaTecla(evento)
+      if (!atalho) return // só um modificador ou uma tecla sem Ctrl/Alt: continua esperando
+      gravandoAtalho = false
+      void salvar({ atalhoDeCaptura: atalho })
+    }
+    window.addEventListener('keydown', aoApertar, true)
+    return () => window.removeEventListener('keydown', aoApertar, true)
+  })
 
   // ---- Modo reunião ----
   let reuniaoAte = $state<number | null>(null)
@@ -295,6 +318,34 @@
         <p class="o-body leitura dica">
           No modo reunião não há sons nem avisos do Windows. O relógio continua e os avisos aparecem
           na janela.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="o-context">Captura rápida</h2>
+        <div class="o-setting">
+          <span>Atalho global</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.atalhoDeCaptura !== ''}
+            aria-label="Atalho global de captura"
+            onclick={() =>
+              config && salvar({ atalhoDeCaptura: config.atalhoDeCaptura ? '' : ATALHO_PADRAO })}
+          ></button>
+        </div>
+        {#if config.atalhoDeCaptura}
+          <div class="o-setting">
+            <span>Combinação</span>
+            <button class="o-setting__link" onclick={() => (gravandoAtalho = !gravandoAtalho)}>
+              {gravandoAtalho
+                ? 'Aperte as teclas… (Esc cancela)'
+                : `${config.atalhoDeCaptura} · Trocar`}
+            </button>
+          </div>
+        {/if}
+        <p class="o-body leitura dica">
+          Abre a captura de tarefa de qualquer programa, com o Orbi escondido ou não.
         </p>
       </section>
 

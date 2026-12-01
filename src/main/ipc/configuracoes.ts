@@ -3,7 +3,12 @@
 import { app, ipcMain } from 'electron'
 import { lerCofreEscolhido } from '../configuracao'
 import { camposInvalidos, lerConfiguracoes, salvarConfiguracoes } from '../cofre/configuracoes'
-import type { Configuracoes, ResultadoDaConfiguracao } from '../../shared/configuracoes'
+import {
+  conferirPedido,
+  type Configuracoes,
+  type ResultadoDaConfiguracao
+} from '../../shared/configuracoes'
+import { trocarAtalho } from '../atalho'
 import { aplicarOpcoesDaJanela, definirCompacto, estaCompacto } from '../janela'
 import { aplicarInicioComWindows } from '../sistema/inicio'
 
@@ -15,7 +20,15 @@ export function registrarAsConfiguracoes(): void {
   ipcMain.handle('configuracoes-salvar', (_evento, pedido: unknown): ResultadoDaConfiguracao => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+    // O atalho global é testado antes de gravar: outro programa pode já estar usando a combinação.
+    const conferido = conferirPedido(pedido)
+    const novoAtalho = conferido.ok ? conferido.valor.atalhoDeCaptura : undefined
+    const atalhoAnterior = lerConfiguracoes(cofre).atalhoDeCaptura
+    if (novoAtalho !== undefined && !trocarAtalho(novoAtalho)) {
+      return { ok: false, erro: 'Outro programa já usa essa combinação. Escolha outra.' }
+    }
     const resultado = salvarConfiguracoes(cofre, pedido)
+    if (!resultado.ok && novoAtalho !== undefined) trocarAtalho(atalhoAnterior)
     if (resultado.ok) {
       aplicarInicioComWindows(resultado.configuracoes.iniciarComWindows)
       aplicarOpcoesDaJanela({

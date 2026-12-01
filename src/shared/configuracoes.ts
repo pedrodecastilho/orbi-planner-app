@@ -1,5 +1,7 @@
 // As configurações do Orbi, guardadas em Orbi/Configuracoes.md. Iguais nos dois lados.
 
+import { ATALHO_PADRAO, normalizarAtalho } from './atalho'
+
 export interface Configuracoes {
   focoMin: number
   pausaMin: number
@@ -21,6 +23,8 @@ export interface Configuracoes {
   somConcluir: boolean
   /** Som opcional ao encerrar o dia (desligado de fábrica). */
   somEncerrar: boolean
+  /** Atalho global de captura rápida, como "Ctrl+Alt+O". Vazio: desligado. */
+  atalhoDeCaptura: string
   /** O Windows abre o Orbi ao ligar o computador, já recolhido (só no app instalado). */
   iniciarComWindows: boolean
   /** A janela encolhe para a barra compacta 1 s depois de perder o foco. */
@@ -62,6 +66,7 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   familiaDeSom: 'feltro',
   somConcluir: false,
   somEncerrar: false,
+  atalhoDeCaptura: ATALHO_PADRAO,
   iniciarComWindows: false,
   recolherAoPerderOFoco: true,
   semprePorCima: true,
@@ -137,6 +142,18 @@ export function conferirPedido(
       return { ok: false, erro: 'O volume precisa ser de 0 a 100.' }
     }
     valor.volume = lido
+  }
+  if ('atalhoDeCaptura' in p) {
+    const lido = p['atalhoDeCaptura']
+    if (lido === '') {
+      valor.atalhoDeCaptura = ''
+    } else {
+      const atalho = normalizarAtalho(lido)
+      if (atalho === null) {
+        return { ok: false, erro: 'O atalho precisa de Ctrl ou Alt e uma tecla (como Ctrl+Alt+O).' }
+      }
+      valor.atalhoDeCaptura = atalho
+    }
   }
   if ('familiaDeSom' in p) {
     const lido = p['familiaDeSom']
