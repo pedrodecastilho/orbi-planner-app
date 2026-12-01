@@ -8,6 +8,7 @@ import { criarJanela, marcarSaida, mostrarAJanela } from './janela'
 import { lerCofreEscolhido } from './configuracao'
 import { lerConfiguracoes } from './cofre/configuracoes'
 import { abertoPeloWindows } from './sistema/inicio'
+import { soltarOAtalho } from './atalho'
 
 // As opções da janela vêm das Configurações do cofre (ou do padrão, antes de escolher o cofre).
 function opcoesDaJanela(): { semprePorCima: boolean; expandirPara: 'cima' | 'baixo' } {
@@ -38,6 +39,7 @@ if (!app.requestSingleInstanceLock()) {
 
   // Desligar ou reiniciar o Windows com o Orbi aberto: deixa fechar, sem esconder na bandeja.
   app.on('before-quit', marcarSaida)
+  app.on('will-quit', soltarOAtalho)
 
   // A janela é só escondida (X), então isto só acontece ao sair de verdade.
   app.on('window-all-closed', () => app.quit())

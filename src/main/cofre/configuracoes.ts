@@ -16,6 +16,7 @@ import {
   type Configuracoes,
   type ResultadoDaConfiguracao
 } from '../../shared/configuracoes'
+import { normalizarAtalho } from '../../shared/atalho'
 import { lerConfiguracaoDoTexto } from '../pomodoro/configuracao'
 import { definirCamposNoTexto, type CampoNovo } from './campos'
 import { NOME_DA_PASTA } from './estrutura'
@@ -46,6 +47,7 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const familia = campos['familia_de_som']
   const somConcluir = campos['som_concluir_tarefa']
   const somEncerrar = campos['som_encerrar_o_dia']
+  const atalho = campos['atalho_de_captura']
   const iniciar = campos['iniciar_com_o_windows']
   const recolher = campos['recolher_ao_perder_o_foco']
   const sempre = campos['sempre_por_cima']
@@ -60,6 +62,7 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
     familiaDeSom: ehFamiliaDeSom(familia) ? familia : p.familiaDeSom,
     somConcluir: typeof somConcluir === 'boolean' ? somConcluir : p.somConcluir,
     somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar,
+    atalhoDeCaptura: atalho === '' ? '' : (normalizarAtalho(atalho) ?? p.atalhoDeCaptura),
     iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
     recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco,
     semprePorCima: typeof sempre === 'boolean' ? sempre : p.semprePorCima,
@@ -94,6 +97,7 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   familiaDeSom: 'familia_de_som',
   somConcluir: 'som_concluir_tarefa',
   somEncerrar: 'som_encerrar_o_dia',
+  atalhoDeCaptura: 'atalho_de_captura',
   iniciarComWindows: 'iniciar_com_o_windows',
   recolherAoPerderOFoco: 'recolher_ao_perder_o_foco',
   semprePorCima: 'sempre_por_cima',
@@ -104,7 +108,10 @@ const CHAVES: Record<keyof Configuracoes, string> = {
 export function comConfiguracoes(texto: string, pedido: Partial<Configuracoes>): string {
   const campos: CampoNovo[] = []
   for (const [campo, valor] of Object.entries(pedido) as Array<[keyof Configuracoes, unknown]>) {
-    campos.push([CHAVES[campo], campo === 'fimDoDia' ? `"${String(valor)}"` : String(valor)])
+    campos.push([
+      CHAVES[campo],
+      campo === 'fimDoDia' || campo === 'atalhoDeCaptura' ? `"${String(valor)}"` : String(valor)
+    ])
   }
   return definirCamposNoTexto(texto, campos).texto
 }
