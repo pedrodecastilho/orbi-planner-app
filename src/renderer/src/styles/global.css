@@ -23,9 +23,9 @@ body {
 }
 
 /* Controles nativos (calendário do campo de data, barras de rolagem) seguem o tema do Orbi. */
-[data-theme='a-light'] {
+[data-theme$='-light'] {
   color-scheme: light;
 }
-[data-theme='a-dark'] {
+[data-theme$='-dark'] {
   color-scheme: dark;
 }

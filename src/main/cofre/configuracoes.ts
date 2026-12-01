@@ -11,6 +11,8 @@ import {
   CONFIGURACOES_PADRAO,
   conferirPedido,
   ehFamiliaDeSom,
+  ehModoDoTema,
+  ehPaleta,
   minutosDaHora,
   horaDosMinutos,
   type Configuracoes,
@@ -47,6 +49,8 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const familia = campos['familia_de_som']
   const somConcluir = campos['som_concluir_tarefa']
   const somEncerrar = campos['som_encerrar_o_dia']
+  const paleta = campos['paleta']
+  const modo = campos['modo_do_tema']
   const atalho = campos['atalho_de_captura']
   const iniciar = campos['iniciar_com_o_windows']
   const recolher = campos['recolher_ao_perder_o_foco']
@@ -62,6 +66,8 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
     familiaDeSom: ehFamiliaDeSom(familia) ? familia : p.familiaDeSom,
     somConcluir: typeof somConcluir === 'boolean' ? somConcluir : p.somConcluir,
     somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar,
+    paleta: ehPaleta(paleta) ? paleta : p.paleta,
+    modoDoTema: ehModoDoTema(modo) ? modo : p.modoDoTema,
     atalhoDeCaptura: atalho === '' ? '' : (normalizarAtalho(atalho) ?? p.atalhoDeCaptura),
     iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
     recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco,
@@ -97,6 +103,8 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   familiaDeSom: 'familia_de_som',
   somConcluir: 'som_concluir_tarefa',
   somEncerrar: 'som_encerrar_o_dia',
+  paleta: 'paleta',
+  modoDoTema: 'modo_do_tema',
   atalhoDeCaptura: 'atalho_de_captura',
   iniciarComWindows: 'iniciar_com_o_windows',
   recolherAoPerderOFoco: 'recolher_ao_perder_o_foco',

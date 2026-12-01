@@ -9,7 +9,15 @@
   import type { InfoDoBackup } from '../../../shared/tipos'
   import { avisoDeTamanho, descreverBackup } from '../backup'
   import { tocarSom } from '../som'
-  import { FAMILIAS_DE_SOM, type FamiliaDeSom } from '../../../shared/configuracoes'
+  import { aplicarTema } from '../tema'
+  import {
+    FAMILIAS_DE_SOM,
+    MODOS_DO_TEMA,
+    PALETAS,
+    type FamiliaDeSom,
+    type ModoDoTema,
+    type Paleta
+  } from '../../../shared/configuracoes'
   import { DURACOES_DA_REUNIAO, horaDoFim, rotuloDaDuracao } from '../../../shared/reuniao'
 
   interface Props {
@@ -62,6 +70,13 @@
   }
 
   // Trocar de família já toca um exemplo, para você ouvir a diferença.
+  async function escolherTema(
+    pedido: { paleta: Paleta } | { modoDoTema: ModoDoTema }
+  ): Promise<void> {
+    await salvar(pedido)
+    if (config) aplicarTema(config.paleta, config.modoDoTema)
+  }
+
   async function escolherFamilia(familia: FamiliaDeSom): Promise<void> {
     await salvar({ familiaDeSom: familia })
     if (config?.familiaDeSom === familia) tocarSom('lembrete', config.volume / 100, familia)
@@ -238,6 +253,40 @@
           <span>Lembrar de encerrar às</span>
           <input class="o-number" type="time" value={config.fimDoDia} onchange={aoMudarHora} />
         </label>
+      </section>
+
+      <section>
+        <h2 class="o-context">Aparência</h2>
+        <div class="o-setting familia">
+          <span id="config-paleta">Paleta</span>
+          <div class="o-segmented" role="radiogroup" aria-labelledby="config-paleta">
+            {#each PALETAS as paleta (paleta.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={config.paleta === paleta.id}
+                onclick={() => escolherTema({ paleta: paleta.id })}
+              >
+                {paleta.nome}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div class="o-setting familia">
+          <span id="config-modo">Modo</span>
+          <div class="o-segmented" role="radiogroup" aria-labelledby="config-modo">
+            {#each MODOS_DO_TEMA as modo (modo.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={config.modoDoTema === modo.id}
+                onclick={() => escolherTema({ modoDoTema: modo.id })}
+              >
+                {modo.nome}
+              </button>
+            {/each}
+          </div>
+        </div>
       </section>
 
       <section>

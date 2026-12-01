@@ -1,5 +1,5 @@
 /* Orbi: tokens do design system (gerado de tokens.json). Não edite valores aqui; mude no design system. */
-/* Tema A: Papel e âmbar. Os temas D e E entram na v1.1. */
+/* Tema A: Papel e âmbar. Os temas D e E estão em theme-d.css e theme-e.css. */
 :root, [data-theme="a-light"] {
   --color-bg: #F7F5F0;
   --color-surface: #ECE8E0;
