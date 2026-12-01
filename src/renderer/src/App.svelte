@@ -5,6 +5,7 @@
   import PrimeiroUso from './telas/PrimeiroUso.svelte'
   import TudoPronto from './telas/TudoPronto.svelte'
   import Foco from './telas/Foco.svelte'
+  import BarraDaJanela from './telas/BarraDaJanela.svelte'
   import { tocarSom } from './som'
 
   type Tela = 'carregando' | 'primeiro-uso' | 'tudo-pronto' | 'foco'
@@ -12,15 +13,22 @@
   let tela = $state<Tela>('carregando')
   let estado = $state<EstadoInicial | null>(null)
   let preparacao = $state<ResultadoDaPreparacao | null>(null)
+  // Na barra compacta (56 px) não há barra de título: a própria barra compacta tem a alça de arrastar.
+  let compacto = $state(false)
 
   onMount(() => {
     // O processo principal pede os sons do Pomodoro; tocam em qualquer tela.
     const pararSom = window.api.aoTocarSom((nome, volume) => tocarSom(nome, volume))
+    void window.api.lerCompacto().then((c) => (compacto = c))
+    const pararCompacto = window.api.aoMudarOCompacto((c) => (compacto = c))
     void window.api.estadoInicial().then((inicial) => {
       estado = inicial
       tela = inicial.cofre ? 'foco' : 'primeiro-uso'
     })
-    return pararSom
+    return () => {
+      pararSom()
+      pararCompacto()
+    }
   })
 
   // Chamado pela tela "Não encontrei o cofre": volta à pergunta da pasta.
@@ -36,10 +44,39 @@
   }
 </script>
 
-{#if tela === 'primeiro-uso' && estado}
-  <PrimeiroUso sugestao={estado.sugestao} {aoPreparar} />
-{:else if tela === 'tudo-pronto' && preparacao}
-  <TudoPronto {preparacao} aoComecar={() => (tela = 'foco')} />
-{:else if tela === 'foco'}
-  <Foco aoEscolherOutraPasta={escolherOutraPasta} />
-{/if}
+<div class="janela">
+  {#if !compacto}
+    <BarraDaJanela />
+  {/if}
+  <div class="corpo">
+    {#if tela === 'primeiro-uso' && estado}
+      <PrimeiroUso sugestao={estado.sugestao} {aoPreparar} />
+    {:else if tela === 'tudo-pronto' && preparacao}
+      <TudoPronto {preparacao} aoComecar={() => (tela = 'foco')} />
+    {:else if tela === 'foco'}
+      <Foco aoEscolherOutraPasta={escolherOutraPasta} />
+    {/if}
+  </div>
+</div>
+
+<style>
+  .janela {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .corpo {
+    flex: 1;
+    min-height: 0;
+  }
+  /* O contorno de 1 px (design system) sem mexer no tamanho do conteúdo. */
+  .janela::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: var(--border-width) solid var(--color-line);
+    border-radius: var(--radius-md);
+    pointer-events: none;
+  }
+</style>

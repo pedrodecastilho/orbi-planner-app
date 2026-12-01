@@ -89,6 +89,9 @@ const api = {
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
+  /** Botões da barra de título própria: minimizar e esconder na bandeja. */
+  minimizarJanela: (): Promise<void> => ipcRenderer.invoke('janela-minimizar'),
+  esconderJanela: (): Promise<void> => ipcRenderer.invoke('janela-esconder'),
   lerCompacto: (): Promise<boolean> => ipcRenderer.invoke('compacto-ler'),
   definirCompacto: (ligado: boolean): Promise<void> =>
     ipcRenderer.invoke('compacto-definir', ligado),
