@@ -93,6 +93,8 @@ export interface FilaDeFoco {
   proxima: Tarefa | null
   /** Quantas tarefas ainda não concluídas. */
   naFila: number
+  /** As tarefas da fila, na ordem de agora (já com as puladas no fim): o nome do arquivo de cada uma. */
+  ordem: string[]
   /** Quantas ficaram de fora da fila por terem sido deixadas para depois. */
   adiadas: number
   /** Quantas tarefas existem no total (inclusive concluídas). */

@@ -21,3 +21,14 @@ export function temposDaTroca(reduzirAnimacoes: boolean): TemposDaTroca {
 
 /** As fases da troca, em ordem: o anel fecha, a tarefa sai, a próxima entra. */
 export type FaseDaTroca = 'repouso' | 'fechando' | 'saindo' | 'entrando'
+
+/**
+ * As tarefas puladas depois de apertar "voltar" (seta para a esquerda). `ordem` é a fila de agora
+ * (as puladas já estão no fim). Se há tarefas puladas, a última delas volta à sua posição normal
+ * e passa a ser a de agora. Se nenhuma foi pulada, as outras vão para o fim e a última da fila
+ * passa para a frente (a fila é circular).
+ */
+export function puladasAoVoltar(ordem: string[], puladas: string[]): string[] {
+  const ativas = puladas.filter((arquivo) => ordem.includes(arquivo))
+  return ativas.length > 0 ? ativas.slice(0, -1) : ordem.slice(0, -1)
+}
