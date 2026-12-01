@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepararCofre } from '../src/main/cofre/estrutura'
@@ -162,6 +162,30 @@ describe('com arquivos de verdade', () => {
     expect(r.pomodoros).toBe(2)
     expect(r.focoMinutos).toBe(50)
     expect(r.lembretes).toEqual({ Água: 1 })
+  })
+
+  it('tarefa concluída no Obsidian entra no dia em que o arquivo foi modificado, sem hora', () => {
+    nota('Tarefas', 'Manual.md', '---\nstatus: concluida\n---\n') // sem concluida_em
+    nota('Tarefas', 'Velha.md', '---\nstatus: concluida\n---\n')
+    nota('Tarefas', 'Pendente.md', '---\nstatus: pendente\n---\n')
+    nota('Tarefas', 'ComHora.md', '---\nstatus: pendente\n---\n')
+    mudarStatusDaTarefa(cofre, 'ComHora.md', 'concluida', quando(9, 30))
+    utimesSync(join(cofre, 'Orbi', 'Tarefas', 'Manual.md'), quando(15, 0), quando(15, 0))
+    utimesSync(join(cofre, 'Orbi', 'Tarefas', 'Velha.md'), quando(15, 0, 20), quando(15, 0, 20))
+    utimesSync(join(cofre, 'Orbi', 'Tarefas', 'Pendente.md'), quando(15, 0), quando(15, 0))
+    const r = calcularResumo(cofre, '2026-11-21')
+    expect(r.concluidas.map((t) => [t.titulo, t.hora])).toEqual([
+      ['ComHora', '09:30'],
+      ['Manual', '']
+    ])
+  })
+
+  it('no Diário, a concluída sem hora não leva parênteses', () => {
+    const resumo = {
+      ...resumoBase,
+      concluidas: [{ titulo: 'Manual', arquivo: 'Manual.md', hora: '' }]
+    }
+    expect(blocoDoResumo(resumo)).toContain('- [x] [[Manual]]\n')
   })
 
   it('desfazer a conclusão tira a tarefa do resumo', () => {

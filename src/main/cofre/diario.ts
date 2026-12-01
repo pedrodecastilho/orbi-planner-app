@@ -102,7 +102,7 @@ export function blocoDoResumo(resumo: ResumoDoDia): string {
     for (const t of resumo.concluidas) {
       const nome = t.arquivo.replace(/\.md$/i, '')
       const link = nome.startsWith('Rotinas/') ? `[[${nome}|${t.titulo}]]` : `[[${nome}]]`
-      linhas.push(`- [x] ${link} (${t.hora})`)
+      linhas.push(t.hora === '' ? `- [x] ${link}` : `- [x] ${link} (${t.hora})`)
     }
   }
   if (resumo.tempoPorTarefa.length > 0) {

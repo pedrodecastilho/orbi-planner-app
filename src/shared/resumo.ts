@@ -4,7 +4,7 @@ export interface TarefaConcluida {
   titulo: string
   /** Nome do arquivo da nota (com `.md`, e `Rotinas/` se for da rotina). */
   arquivo: string
-  /** HH:MM em que foi concluída. */
+  /** HH:MM em que foi concluída; vazio se foi concluída fora do Orbi (no Obsidian). */
   hora: string
 }
 
