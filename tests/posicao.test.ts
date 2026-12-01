@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   gravarPosicao,
   lerPosicao,
+  passoDaAnimacao,
   posicaoVisivel,
   tamanhoDiferente,
   yDaBarra,
@@ -123,5 +124,33 @@ describe('tamanho da janela', () => {
   it('janela cheia quando devia ser a barra é corrigida', () => {
     expect(tamanhoDiferente(cheia, barra)).toBe(true)
     expect(tamanhoDiferente({ largura: 400, altura: 56 }, barra)).toBe(true)
+  })
+})
+
+describe('animação da janela', () => {
+  it('começa na origem e termina no destino', () => {
+    expect(passoDaAnimacao(56, 592, 0)).toBe(56)
+    expect(passoDaAnimacao(56, 592, 1)).toBe(592)
+  })
+
+  it('só avança (ou só recua) e nunca passa do destino', () => {
+    let anterior = 56
+    for (let t = 0; t <= 1.5; t += 0.05) {
+      const v = passoDaAnimacao(56, 592, t)
+      expect(v).toBeGreaterThanOrEqual(anterior)
+      expect(v).toBeLessThanOrEqual(592)
+      anterior = v
+    }
+    expect(passoDaAnimacao(592, 56, 0.5)).toBeGreaterThanOrEqual(56)
+    expect(passoDaAnimacao(592, 56, 2)).toBe(56)
+    expect(passoDaAnimacao(592, 56, -1)).toBe(592)
+  })
+
+  it('começa rápido: na metade do tempo já andou mais da metade', () => {
+    expect(passoDaAnimacao(0, 100, 0.5)).toBeGreaterThan(50)
+  })
+
+  it('sem mudança de valor, fica parado', () => {
+    expect(passoDaAnimacao(360, 360, 0.4)).toBe(360)
   })
 })

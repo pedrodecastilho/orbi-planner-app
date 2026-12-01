@@ -5,7 +5,7 @@
 //    esconder). A barra compacta tem 360 x 56 (a janela cheia, 360 x 560 mais a barra de título). Quem pede é a tela (Ctrl+M, clique
 //    na barra, 1 s sem foco); aqui só mudamos o tamanho e avisamos a tela do modo atual.
 
-import { BrowserWindow, app, screen, shell } from 'electron'
+import { BrowserWindow, app, screen, shell, systemPreferences } from 'electron'
 import { appendFileSync } from 'node:fs'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
@@ -13,8 +13,11 @@ import icon from '../../resources/icon.png?asset'
 import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { DirecaoDaExpansao } from '../shared/configuracoes'
 import {
+  DURACAO_AO_EXPANDIR,
+  DURACAO_AO_RECOLHER,
   gravarPosicao,
   lerPosicao,
+  passoDaAnimacao,
   posicaoVisivel,
   tamanhoDiferente,
   yDaBarra,
@@ -67,30 +70,73 @@ export function aplicarOpcoesDaJanela(novas: OpcoesDaJanela): void {
   janelaPrincipal()?.setAlwaysOnTop(novas.semprePorCima)
 }
 
+// A animação de crescer ou encolher em andamento (null quando a janela está parada).
+let animacao: ReturnType<typeof setInterval> | null = null
+
+/** Leva a janela do tamanho e lugar de agora até `destino`, de forma suave (ou de uma vez). */
+function animarAte(j: BrowserWindow, destino: Electron.Rectangle): void {
+  if (animacao) clearInterval(animacao)
+  const origem = j.getBounds()
+  // Com "efeitos de animação" desligados no Windows, o tamanho muda de uma vez.
+  const semAnimacao = systemPreferences.getAnimationSettings().prefersReducedMotion
+  const duracao = destino.height > origem.height ? DURACAO_AO_EXPANDIR : DURACAO_AO_RECOLHER
+  const terminar = (): void => {
+    animacao = null
+    // O Windows às vezes ignora o pedido de tamanho (visto com a janela em segundo plano): confere.
+    setTimeout(conferirOTamanho, 50)
+  }
+  if (semAnimacao) {
+    j.setBounds(destino)
+    terminar()
+    return
+  }
+  const inicio = Date.now()
+  animacao = setInterval(() => {
+    const atual = janelaPrincipal()
+    if (!atual) {
+      if (animacao) clearInterval(animacao)
+      animacao = null
+      return
+    }
+    const t = (Date.now() - inicio) / duracao
+    atual.setBounds({
+      x: passoDaAnimacao(origem.x, destino.x, t),
+      y: passoDaAnimacao(origem.y, destino.y, t),
+      width: passoDaAnimacao(origem.width, destino.width, t),
+      height: passoDaAnimacao(origem.height, destino.height, t)
+    })
+    if (t >= 1) {
+      if (animacao) clearInterval(animacao)
+      terminar()
+    }
+  }, 16)
+}
+
 /**
- * Troca entre a janela cheia e a barra compacta. Expandindo "para baixo", o canto de cima não muda;
- * "para cima", a borda de baixo não muda (a janela não sai da tela por cima).
+ * Troca entre a janela cheia e a barra compacta, crescendo ou encolhendo com animação. Expandindo
+ * "para baixo", o canto de cima não muda; "para cima", a borda de baixo não muda (a janela não sai
+ * da tela por cima). A tela é avisada no começo: ela já desenha o novo modo enquanto a janela anda.
  */
 export function definirCompacto(ligado: boolean): void {
   const j = janelaPrincipal()
   if (!j || compacto === ligado) return
   compacto = ligado
   const antes = j.getBounds()
-  j.setContentSize(LARGURA, ligado ? ALTURA_COMPACTA : ALTURA)
+  // Sem a moldura do Windows, o tamanho da janela é o do conteúdo.
+  const altura = ligado ? ALTURA_COMPACTA : ALTURA
+  let y = antes.y
   if (opcoes.expandirPara === 'cima') {
-    const depois = j.getBounds()
     const borda =
       ligado && bordaDeBaixoDaBarra !== null ? bordaDeBaixoDaBarra : antes.y + antes.height
     if (!ligado) bordaDeBaixoDaBarra = borda
     else bordaDeBaixoDaBarra = null
     const topoDaTela = screen.getDisplayMatching(antes).workArea.y
-    j.setPosition(antes.x, Math.max(topoDaTela, borda - depois.height))
+    y = Math.max(topoDaTela, borda - altura)
   } else {
     bordaDeBaixoDaBarra = null
   }
   avisarOModo()
-  // O Windows às vezes ignora o pedido de tamanho (visto com a janela em segundo plano): confere.
-  setTimeout(conferirOTamanho, 250)
+  animarAte(j, { x: antes.x, y, width: LARGURA, height: altura })
 }
 
 /**
@@ -100,6 +146,7 @@ export function definirCompacto(ligado: boolean): void {
  */
 function conferirOTamanho(): void {
   const j = janelaPrincipal()
+  if (animacao) return // a animação termina e confere
   if (!j || !j.isVisible() || j.isMinimized() || j.isMaximized() || j.isFullScreen()) return
   const [largura, altura] = j.getContentSize()
   const esperado = { largura: LARGURA, altura: compacto ? ALTURA_COMPACTA : ALTURA }

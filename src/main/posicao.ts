@@ -92,3 +92,17 @@ export function tamanhoDiferente(
     Math.abs(real.largura - esperado.largura) > 1 || Math.abs(real.altura - esperado.altura) > 1
   )
 }
+
+/** Duração (ms) de crescer ou encolher a janela: entrar 300 e sair 200, como no design system. */
+export const DURACAO_AO_EXPANDIR = 300
+export const DURACAO_AO_RECOLHER = 200
+
+/**
+ * Onde está um valor (posição ou altura) no instante `t` (0 a 1) de uma animação que sai de `origem`
+ * e chega em `destino`, começando rápido e assentando no fim (ease-out). Nunca passa do destino.
+ */
+export function passoDaAnimacao(origem: number, destino: number, t: number): number {
+  const p = Math.min(1, Math.max(0, t))
+  const suave = 1 - Math.pow(1 - p, 3)
+  return Math.round(origem + (destino - origem) * suave)
+}
