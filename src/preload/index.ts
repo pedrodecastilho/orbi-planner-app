@@ -113,8 +113,16 @@ const api = {
   salvarConfiguracoes: (pedido: Partial<Configuracoes>): Promise<ResultadoDaConfiguracao> =>
     ipcRenderer.invoke('configuracoes-salvar', pedido),
   camposInvalidos: (): Promise<string[]> => ipcRenderer.invoke('configuracoes-invalidas'),
-  lerSilenciadoAte: (): Promise<number | null> => ipcRenderer.invoke('silenciado-ate'),
-  silenciar: (ligar: boolean): Promise<number | null> => ipcRenderer.invoke('silenciar', ligar),
+  /** Modo reunião: até quando vale (ms desde 1970) ou null; ligar por 30, 60 ou 120 min (0 desliga). */
+  lerReuniaoAte: (): Promise<number | null> => ipcRenderer.invoke('reuniao-ate'),
+  definirReuniao: (minutos: number): Promise<number | null> =>
+    ipcRenderer.invoke('reuniao-definir', minutos),
+  /** O modo reunião mudou (pela tela ou pela bandeja). Devolve uma função que desfaz o aviso. */
+  aoMudarAReuniao: (quandoMudar: (ate: number | null) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, ate: number | null): void => quandoMudar(ate)
+    ipcRenderer.on('reuniao-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('reuniao-mudou', ouvinte)
+  },
   resumoDoDia: (): Promise<ResultadoDoResumo> => ipcRenderer.invoke('resumo-do-dia'),
   encerrarODia: (): Promise<ResultadoDoEncerramento> => ipcRenderer.invoke('encerrar-o-dia')
 }

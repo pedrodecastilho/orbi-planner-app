@@ -3,10 +3,33 @@
   a janela e os botões Minimizar e Fechar (que esconde na bandeja; o relógio continua).
 -->
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import { horaDoFim } from '../../../shared/reuniao'
+
+  // Até quando o modo reunião vale (ou null). Some sozinho quando o tempo acaba.
+  let reuniaoAte = $state<number | null>(null)
+  let acabar: ReturnType<typeof setTimeout> | undefined
+
+  function guardar(ate: number | null): void {
+    clearTimeout(acabar)
+    reuniaoAte = ate
+    if (ate !== null) acabar = setTimeout(() => (reuniaoAte = null), Math.max(0, ate - Date.now()))
+  }
+
+  onMount(() => {
+    void window.api.lerReuniaoAte().then(guardar)
+    const parar = window.api.aoMudarAReuniao(guardar)
+    return () => {
+      parar()
+      clearTimeout(acabar)
+    }
+  })
 </script>
 
 <header class="barra-da-janela">
-  <span class="nome">Orbi</span>
+  <span class="nome">
+    Orbi{reuniaoAte !== null ? ` · modo reunião até ${horaDoFim(reuniaoAte)}` : ''}
+  </span>
   <span class="controles">
     <button
       class="o-icon-button"

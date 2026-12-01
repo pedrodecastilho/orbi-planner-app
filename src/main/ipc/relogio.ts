@@ -18,6 +18,7 @@ import { atualizarABarra } from '../barra/barra'
 import { nomeDeNotaValido } from '../cofre/caminhos'
 import { executarBackup } from './backup'
 import { notificarETocar } from './som'
+import { mudarAReuniao, reuniaoAte } from './reuniao'
 
 const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
   'alternar',
@@ -152,6 +153,8 @@ export function registrarORelogio(): void {
       if (e.fase === 'foco') return e.correndo ? 'Pausar' : 'Retomar'
       return null
     },
-    alternarORelogio: () => relogio.agir('alternar')
+    alternarORelogio: () => relogio.agir('alternar'),
+    reuniaoAte,
+    mudarAReuniao: (minutos) => void mudarAReuniao(minutos)
   })
 }
