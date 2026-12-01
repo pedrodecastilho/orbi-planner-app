@@ -1,5 +1,5 @@
 // Lembrar onde você deixou a janela. A posição fica num arquivo da pasta de dados do app
-// (janela.json), fora do cofre. Só a posição: o tamanho é sempre o do design (360 x 560 ou a barra).
+// (janela.json), fora do cofre. Só a posição: o tamanho é sempre o do design (360 x 592 com a barra de título, ou a barra compacta).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

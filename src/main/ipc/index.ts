@@ -8,6 +8,7 @@ import { aplicarInicioComWindows } from '../sistema/inicio'
 import { registrarOBackup } from './backup'
 import { registrarOCofre } from './cofre'
 import { registrarAsConfiguracoes } from './configuracoes'
+import { registrarABarraDeTitulo } from './janela'
 import { registrarOsLembretesFixos } from './lembretes'
 import { registrarORelogio } from './relogio'
 import { registrarOResumo } from './resumo'
@@ -27,4 +28,5 @@ export function registrarPedidos(): void {
   registrarAsConfiguracoes()
   registrarOSom()
   registrarOResumo()
+  registrarABarraDeTitulo()
 }

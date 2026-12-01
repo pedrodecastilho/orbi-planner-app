@@ -36,6 +36,8 @@
 </script>
 
 <div class="o-compact">
+  <!-- A alça: arrastar por aqui move a janela (o resto da barra é clicável). -->
+  <div class="alca" aria-hidden="true"></div>
   <button class="barra" onclick={aoExpandir} title="Abrir (Ctrl+M)" aria-label="Abrir o Orbi">
     <Anel {progresso} {tempo} legenda="" {pausa} {bloco} {segurado} compacto />
     <span class="o-compact__task">{texto}</span>
@@ -63,6 +65,18 @@
 </div>
 
 <style>
+  .o-compact {
+    position: relative;
+  }
+  /* Faixa do canto esquerdo (onde ficava a margem): arrasta a janela. */
+  .alca {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--space-3);
+    -webkit-app-region: drag;
+  }
   .barra {
     flex: 1;
     min-width: 0;

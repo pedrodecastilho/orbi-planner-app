@@ -1,7 +1,8 @@
 // A janela do Orbi: criar, esconder na bandeja, encolher para a barra compacta e lembrar a posição.
 //
 //  - O X esconde a janela na bandeja; o relógio continua rodando. Para fechar de verdade: Sair.
-//  - A barra compacta tem 360 x 56 (a janela cheia, 360 x 560). Quem pede é a tela (Ctrl+M, clique
+//  - A janela não tem a moldura do Windows: a tela desenha a própria barra de título (arrastar, minimizar,
+//    esconder). A barra compacta tem 360 x 56 (a janela cheia, 360 x 560 mais a barra de título). Quem pede é a tela (Ctrl+M, clique
 //    na barra, 1 s sem foco); aqui só mudamos o tamanho e avisamos a tela do modo atual.
 
 import { BrowserWindow, app, screen, shell } from 'electron'
@@ -22,7 +23,10 @@ import {
 
 // Tamanhos do design system (size-window-width x size-window-height e size-compact-height).
 const LARGURA = 360
-const ALTURA = 560
+const ALTURA_DA_TELA = 560
+// A barra de título própria (design system: alvo mínimo de 32 px). Fica FORA dos 560 px da tela.
+const ALTURA_DA_BARRA = 32
+const ALTURA = ALTURA_DA_TELA + ALTURA_DA_BARRA
 const ALTURA_COMPACTA = 56
 
 export interface OpcoesDaJanela {
@@ -162,7 +166,8 @@ export function criarJanela(inicio: { recolhida: boolean } & OpcoesDaJanela): vo
     width: LARGURA,
     height: inicio.recolhida ? ALTURA_COMPACTA : ALTURA,
     ...posicao,
-    // 360 x 560 é o tamanho da ÁREA DA TELA (como no design system), sem contar a barra do Windows.
+    // Sem a moldura do Windows (frame: false): o tamanho é o da janela toda.
+    frame: false,
     useContentSize: true,
     title: 'Orbi',
     show: false, // só mostra quando a tela estiver pronta, para não piscar em branco
