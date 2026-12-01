@@ -1,6 +1,6 @@
 <!--
   A barra de título própria (a janela não usa a moldura do Windows): o nome, uma área para arrastar
-  a janela e os botões Minimizar e Fechar (que esconde na bandeja; o relógio continua).
+  a janela e os botões Recolher (a janela vira a barra compacta) e Fechar (que esconde na bandeja; o relógio continua).
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
@@ -33,9 +33,9 @@
   <span class="controles">
     <button
       class="o-icon-button"
-      aria-label="Minimizar"
-      title="Minimizar"
-      onclick={() => void window.api.minimizarJanela()}
+      aria-label="Recolher"
+      title="Recolher para a barra (Ctrl+M)"
+      onclick={() => void window.api.recolherJanela()}
     >
       <svg
         class="o-icon-sm"
