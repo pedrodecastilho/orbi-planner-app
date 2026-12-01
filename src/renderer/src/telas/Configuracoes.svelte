@@ -9,6 +9,7 @@
   import { avisoDeTamanho, descreverBackup } from '../backup'
   import { tocarSom } from '../som'
   import { FAMILIAS_DE_SOM, type FamiliaDeSom } from '../../../shared/configuracoes'
+  import { DURACOES_DA_REUNIAO, horaDoFim, rotuloDaDuracao } from '../../../shared/reuniao'
 
   interface Props {
     cofre: string | null
@@ -22,12 +23,14 @@
 
   onMount(() => {
     void window.api.lerConfiguracoes().then((c) => (config = c))
-    void window.api.lerSilenciadoAte().then((t) => (silenciadoAte = t))
+    void window.api.lerReuniaoAte().then((t) => (reuniaoAte = t))
+    const pararReuniao = window.api.aoMudarAReuniao((t) => (reuniaoAte = t))
     void window.api.backupDoDia().then((r) => {
       ultimo = r.ultimo
       erroDoBackup = r.erro
       fazendo = false
     })
+    return pararReuniao
   })
 
   // Grava um campo. Se o valor não vale, mostra o motivo e volta ao valor de antes.
@@ -63,16 +66,11 @@
     if (config?.familiaDeSom === familia) tocarSom('lembrete', config.volume / 100, familia)
   }
 
-  // ---- Silenciar por 1 hora ----
-  let silenciadoAte = $state<number | null>(null)
+  // ---- Modo reunião ----
+  let reuniaoAte = $state<number | null>(null)
 
-  async function silenciar(ligar: boolean): Promise<void> {
-    silenciadoAte = await window.api.silenciar(ligar)
-  }
-
-  function horaDe(ms: number): string {
-    const d = new Date(ms)
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  async function mudarAReuniao(minutos: number): Promise<void> {
+    reuniaoAte = await window.api.definirReuniao(minutos)
   }
 
   // ---- Backup ----
@@ -280,14 +278,24 @@
           ></button>
         </div>
         <div class="o-setting">
-          {#if silenciadoAte !== null}
-            <span>Silenciado até {horaDe(silenciadoAte)}</span>
-            <button class="o-setting__link" onclick={() => silenciar(false)}>Voltar a tocar</button>
+          {#if reuniaoAte !== null}
+            <span>Modo reunião até {horaDoFim(reuniaoAte)}</span>
+            <button class="o-setting__link" onclick={() => mudarAReuniao(0)}>Desligar</button>
           {:else}
-            <span>Silenciar por 1 hora</span>
-            <button class="o-setting__link" onclick={() => silenciar(true)}>Silenciar</button>
+            <span id="config-reuniao">Modo reunião</span>
+            <span class="duracoes" role="group" aria-labelledby="config-reuniao">
+              {#each DURACOES_DA_REUNIAO as minutos (minutos)}
+                <button class="o-setting__link" onclick={() => mudarAReuniao(minutos)}>
+                  {rotuloDaDuracao(minutos)}
+                </button>
+              {/each}
+            </span>
           {/if}
         </div>
+        <p class="o-body leitura dica">
+          No modo reunião não há sons nem avisos do Windows. O relógio continua e os avisos aparecem
+          na janela.
+        </p>
       </section>
 
       <section>
@@ -378,6 +386,16 @@
 
 <style>
   /* Quatro famílias não cabem ao lado do nome: o nome fica em cima e a escolha ocupa a largura toda. */
+  .duracoes {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .dica {
+    width: 296px;
+    max-width: 100%;
+    text-align: left;
+    margin: var(--space-2) 0 0;
+  }
   .familia {
     flex-direction: column;
     align-items: stretch;

@@ -12,7 +12,7 @@ import { registrarABarraDeTitulo } from './janela'
 import { registrarOsLembretesFixos } from './lembretes'
 import { registrarORelogio } from './relogio'
 import { registrarOResumo } from './resumo'
-import { registrarOSom } from './som'
+import { registrarAReuniao } from './reuniao'
 import { registrarAsTarefas } from './tarefas'
 
 export function registrarPedidos(): void {
@@ -26,7 +26,7 @@ export function registrarPedidos(): void {
   registrarAsTarefas()
   registrarOBackup()
   registrarAsConfiguracoes()
-  registrarOSom()
+  registrarAReuniao()
   registrarOResumo()
   registrarABarraDeTitulo()
 }
