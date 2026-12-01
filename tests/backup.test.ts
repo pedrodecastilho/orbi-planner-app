@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import AdmZip from 'adm-zip'
 import {
   dataLocal,
-  estaDentro,
   fazerBackup,
   listarNomesDeBackup,
   nomeDoBackup,
@@ -88,7 +87,7 @@ describe('quais backups apagar', () => {
 })
 
 describe('fazerBackup', () => {
-  it('cria um ZIP com o cofre inteiro', async () => {
+  it('cria um ZIP só com a pasta Orbi', async () => {
     const info = await fazerBackup(cofre, new Date(2026, 10, 19, 10, 0, 0))
 
     expect(info.arquivo).toBe(join(base, 'Backups', 'orbi-backup-Estudo-2026-11-19-100000.zip'))
@@ -96,14 +95,15 @@ describe('fazerBackup', () => {
     expect(info.hora).toBe('10:00')
 
     const nomes = new AdmZip(info.arquivo).getEntries().map((e) => e.entryName)
-    expect(nomes).toContain('Estudo/Notas/ideia.md')
     expect(nomes).toContain('Estudo/Orbi/Rotina.md')
+    expect(nomes.some((n) => n.startsWith('Estudo/Notas'))).toBe(false)
+    expect(info.bytes).toBeGreaterThan(0)
   })
 
   it('o conteúdo do ZIP é igual ao do arquivo', async () => {
     const info = await fazerBackup(cofre)
-    const texto = new AdmZip(info.arquivo).readAsText('Estudo/Notas/ideia.md')
-    expect(texto).toBe('minha ideia')
+    const texto = new AdmZip(info.arquivo).readAsText('Estudo/Orbi/Rotina.md')
+    expect(texto).toBe('rotina')
   })
 
   it('não altera o cofre', async () => {
@@ -145,25 +145,16 @@ describe('fazerBackup', () => {
     expect(nomes.some((n) => n.endsWith('.parcial'))).toBe(false)
   })
 
-  it('uma pasta chamada Backups DENTRO do cofre entra no ZIP (só a pasta de backups do Orbi sai)', async () => {
-    const dentro = join(cofre, 'Backups')
-    mkdirSync(dentro)
-    writeFileSync(join(dentro, 'meu-arquivo.txt'), 'meu')
-    const info = await fazerBackup(cofre)
-    const nomes = new AdmZip(info.arquivo).getEntries().map((e) => e.entryName)
-    expect(nomes).toContain('Estudo/Backups/meu-arquivo.txt')
+  it('um segundo backup no mesmo dia substitui o primeiro', async () => {
+    await fazerBackup(cofre, new Date(2026, 10, 19, 10, 0, 0))
+    await fazerBackup(cofre, new Date(2026, 10, 19, 15, 30, 0))
+    const nomes = readdirSync(join(base, 'Backups'))
+    expect(nomes).toEqual(['orbi-backup-Estudo-2026-11-19-153000.zip'])
   })
-})
 
-describe('estaDentro (filtro usado quando o cofre está na raiz do disco)', () => {
-  const pasta = join(base0(), 'Cofre', 'Backups')
-  it('reconhece a pasta e o que há dentro dela', () => {
-    expect(estaDentro(pasta, pasta)).toBe(true)
-    expect(estaDentro(pasta, join(pasta, 'a.zip'))).toBe(true)
-  })
-  it('não confunde com pastas parecidas ou de fora', () => {
-    expect(estaDentro(pasta, join(base0(), 'Cofre', 'Backups2', 'a.zip'))).toBe(false)
-    expect(estaDentro(pasta, join(base0(), 'Cofre', 'Notas', 'a.md'))).toBe(false)
+  it('falha com mensagem clara se não existe a pasta Orbi', async () => {
+    rmSync(join(cofre, 'Orbi'), { recursive: true })
+    await expect(fazerBackup(cofre)).rejects.toThrow(/Orbi/)
   })
 })
 

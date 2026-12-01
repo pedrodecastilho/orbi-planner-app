@@ -33,7 +33,12 @@ export interface InfoDoBackup {
   data: string
   /** Hora local, HH:MM. */
   hora: string
+  /** Tamanho do ZIP em bytes. */
+  bytes: number
 }
+
+/** Acima deste tamanho o ZIP diário merece um aviso (20 MB). */
+export const LIMITE_DO_AVISO_DE_BACKUP = 20 * 1024 * 1024
 
 /** Resposta de um pedido de backup: o último backup que existe e, se deu errado, o motivo. */
 export interface ResultadoDoBackup {

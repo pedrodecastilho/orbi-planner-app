@@ -1,8 +1,8 @@
 // Backup do cofre em ZIP.
 //
-// O ZIP guarda o cofre INTEIRO (não só a pasta Orbi), numa pasta `Backups` ao lado do cofre.
-// Mantemos os 7 mais recentes. O backup é feito ANTES de o Orbi gravar qualquer tarefa
-// no cofre, para que sempre exista uma cópia de volta.
+// O ZIP guarda só a pasta `Orbi` do cofre (o que o Orbi grava), numa pasta `Backups` ao lado
+// do cofre. Um ZIP por dia (um novo no mesmo dia substitui o anterior) e os 7 mais recentes.
+// O backup é feito ANTES de o Orbi gravar qualquer tarefa, para que sempre exista uma cópia.
 
 import {
   createWriteStream,
@@ -13,9 +13,10 @@ import {
   rmSync,
   statSync
 } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { ZipArchive } from 'archiver'
 import type { InfoDoBackup } from '../../shared/tipos'
+import { NOME_DA_PASTA } from './estrutura'
 
 export const QUANTOS_MANTER = 7
 export const NOME_DA_PASTA_DE_BACKUPS = 'Backups'
@@ -95,7 +96,7 @@ export function ultimoBackup(pastaDoCofre: string): InfoDoBackup | null {
   if (!maisNovo) return null
   const quando = quandoFoiFeito(maisNovo, prefixo)
   if (!quando) return null
-  return { arquivo: join(pasta, maisNovo), ...quando }
+  return { arquivo: join(pasta, maisNovo), ...quando, bytes: statSync(join(pasta, maisNovo)).size }
 }
 
 /** Já existe backup deste cofre de hoje? */
@@ -103,11 +104,15 @@ export function temBackupDeHoje(pastaDoCofre: string, agora = new Date()): boole
   return ultimoBackup(pastaDoCofre)?.data === dataLocal(agora)
 }
 
-/** Cria o ZIP do cofre e apaga os mais antigos. Devolve o que foi feito. */
+/** Cria o ZIP da pasta Orbi, deixa só um ZIP por dia e apaga os mais antigos. */
 export async function fazerBackup(pastaDoCofre: string, agora = new Date()): Promise<InfoDoBackup> {
   // Sem isto, um cofre que sumiu geraria um ZIP vazio "com sucesso", o pior tipo de backup.
   if (!existsSync(pastaDoCofre) || !statSync(pastaDoCofre).isDirectory()) {
     throw new Error(`A pasta do cofre não existe: ${pastaDoCofre}`)
+  }
+  const pastaOrbi = join(pastaDoCofre, NOME_DA_PASTA)
+  if (!existsSync(pastaOrbi) || !statSync(pastaOrbi).isDirectory()) {
+    throw new Error(`A pasta ${NOME_DA_PASTA} não existe no cofre: ${pastaDoCofre}`)
   }
 
   const pasta = pastaDeBackups(pastaDoCofre)
@@ -120,24 +125,35 @@ export async function fazerBackup(pastaDoCofre: string, agora = new Date()): Pro
   const temporario = `${destino}.parcial`
 
   try {
-    await gravarZip(pastaDoCofre, pasta, temporario)
+    await gravarZip(pastaDoCofre, temporario)
     renameSync(temporario, destino)
   } catch (erro) {
     rmSync(temporario, { force: true })
     throw erro
   }
 
-  // Só depois de o novo estar pronto apagamos os velhos.
+  // Só depois de o novo estar pronto apagamos os velhos: os outros ZIPs do mesmo dia
+  // (um por dia) e os que passam dos 7 mais recentes.
   const prefixo = prefixoDoBackup(pastaDoCofre)
-  for (const velho of nomesParaApagar(readdirSync(pasta), prefixo)) {
+  const quandoNovo = quandoFoiFeito(nome, prefixo)
+  const doMesmoDia = quandoNovo
+    ? readdirSync(pasta).filter(
+        (n) => n !== nome && n.startsWith(`${prefixo}${quandoNovo.data}-`) && n.endsWith('.zip')
+      )
+    : []
+  for (const velho of [...doMesmoDia, ...nomesParaApagar(readdirSync(pasta), prefixo)]) {
     rmSync(join(pasta, velho), { force: true })
   }
 
-  const quando = quandoFoiFeito(nome, prefixo)
-  return { arquivo: destino, data: quando?.data ?? dataLocal(agora), hora: quando?.hora ?? '' }
+  return {
+    arquivo: destino,
+    data: quandoNovo?.data ?? dataLocal(agora),
+    hora: quandoNovo?.hora ?? '',
+    bytes: statSync(destino).size
+  }
 }
 
-function gravarZip(pastaDoCofre: string, pastaDosBackups: string, destino: string): Promise<void> {
+function gravarZip(pastaDoCofre: string, destino: string): Promise<void> {
   return new Promise((resolver, rejeitar) => {
     const saida = createWriteStream(destino)
     const zip = new ZipArchive({ zlib: { level: 6 } })
@@ -152,16 +168,7 @@ function gravarZip(pastaDoCofre: string, pastaDosBackups: string, destino: strin
     })
 
     zip.pipe(saida)
-    zip.directory(pastaDoCofre, raiz, (entrada) => {
-      // Se a pasta de backups estiver dentro do cofre (cofre na raiz do disco), não a incluímos.
-      return estaDentro(pastaDosBackups, join(pastaDoCofre, entrada.name)) ? false : entrada
-    })
+    zip.directory(join(pastaDoCofre, NOME_DA_PASTA), `${raiz}/${NOME_DA_PASTA}`)
     void zip.finalize()
   })
-}
-
-/** O caminho está dentro da pasta (ou é ela mesma)? */
-export function estaDentro(pasta: string, caminho: string): boolean {
-  const r = relative(pasta, caminho)
-  return r === '' || (!r.startsWith('..') && !isAbsolute(r))
 }

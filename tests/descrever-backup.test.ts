@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { descreverBackup } from '../src/renderer/src/backup'
+import { avisoDeTamanho, descreverBackup } from '../src/renderer/src/backup'
 import type { InfoDoBackup } from '../src/shared/tipos'
 
 const agora = new Date(2026, 10, 19, 12, 0, 0)
-const info = (data: string, hora = '10:32'): InfoDoBackup => ({ arquivo: 'x.zip', data, hora })
+const info = (data: string, hora = '10:32'): InfoDoBackup => ({
+  arquivo: 'x.zip',
+  data,
+  hora,
+  bytes: 1000
+})
 
 describe('descreverBackup', () => {
   it('sem backup', () => {
@@ -20,5 +25,16 @@ describe('descreverBackup', () => {
   })
   it('de antes de ontem, como dia/mês', () => {
     expect(descreverBackup(info('2026-11-05', '08:15'), agora)).toBe('Último backup: 05/11, 08:15')
+  })
+})
+
+describe('avisoDeTamanho', () => {
+  const com = (bytes: number): InfoDoBackup => ({ ...info('2026-11-19'), bytes })
+  it('sem aviso até 20 MB ou sem backup', () => {
+    expect(avisoDeTamanho(null)).toBeNull()
+    expect(avisoDeTamanho(com(20 * 1024 * 1024))).toBeNull()
+  })
+  it('avisa acima de 20 MB, com o tamanho', () => {
+    expect(avisoDeTamanho(com(35 * 1024 * 1024))).toContain('35 MB')
   })
 })
