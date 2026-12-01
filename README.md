@@ -5,26 +5,35 @@ Mostra só a tarefa de agora, cronometra o foco e lembra das pausas. Windows 11.
 
 Feito com Electron + TypeScript, interface em Svelte (electron-vite).
 
-Versão atual: **1.1.0**.
+Versão atual: **1.2.0**.
 
 ## O que o Orbi faz
 
-- **Foco**: mostra uma tarefa por vez. Iniciar, Pausar, Retomar, Concluir; Pular fica no rodapé.
-  Ao concluir ou pular, o relógio zera e a próxima tarefa entra.
+- **Foco**: mostra uma tarefa por vez. Iniciar, Pausar, Retomar, Concluir. As setas `<` e `>` ao lado
+  do título trocam de tarefa (`Ctrl+←` e `Ctrl+→`): `>` manda a atual para o fim da fila e `<` volta.
+  Ao concluir ou trocar, o relógio zera e a próxima tarefa entra.
 - **Pomodoro**: foco e pausas calculados pelo horário de término, com pausa longa opcional
   (desligada por padrão). O relógio sobrevive a fechar e abrir o app (volta pausado).
 - **Blocos do dia**: rotina da manhã (com os itens do `Rotina.md`), lanche e almoço, iniciados por você.
 - **Captura rápida** de tarefas e **rotina** diária, semanal e mensal.
-- **Lembretes** de bem-estar, recorrentes ou em horário fixo, nas notificações do Windows.
+- **Lembretes** de bem-estar, recorrentes ou em horário fixo, nas notificações do Windows. Os de horário
+  fixo têm os botões **Feito** e **Adiar 10 min** na própria notificação.
+- **Modo reunião**: silencia sons e lembretes por um tempo escolhido (pela bandeja) e volta sozinho.
+- **Captura de qualquer programa**: o atalho global `Ctrl+Alt+O` abre a captura rápida (ajustável ou
+  desligável em Configurações).
 - **Resumo do dia** e **Diário**: o que foi feito, tempo por tarefa e as tarefas concluídas
-  direto no Obsidian.
+  direto no Obsidian. Ao **encerrar o dia**, o relógio para e volta a 25:00.
 - **Barra de tarefas**: ícone com selo de estado, barra de progresso e dica.
-- **Janela**: opção de ficar sempre por cima e de expandir para cima ou para baixo
-  (Configurações, `Ctrl+,`).
+- **Janela**: sem a moldura do Windows, com barra própria. O botão **—** recolhe a janela na barra
+  compacta (animação suave, respeitando "reduzir animações") e o **X** esconde o Orbi na bandeja, com o
+  relógio rodando. Opção de ficar sempre por cima e de expandir para cima ou para baixo
+  (Configurações, `Ctrl+,`). O rodapé usa ícones: Blocos, Capturar, Encerrar o dia e Configurações.
+- **Aparência e sons**: três paletas (Papel e âmbar, Marinho e âmbar, Violeta e menta), em modo claro,
+  escuro ou automático (segue o Windows), e quatro famílias de som (Feltro, Madeira, Vidro, Respiro).
 - **Backup** em ZIP da pasta `Orbi/`: um por dia, os 7 mais recentes, aviso acima de 20 MB.
 
-Fica para as próximas versões: projetos, Kanban, chamados AMS, famílias de som, e Feito/Adiar no
-aviso do Windows.
+Fica para a próxima versão (1.3): projetos, Kanban, chamados AMS, estimativa em pomodoros, tempo por
+projeto, rotina com horário, histórico de dias, resumo semanal e atualização automática.
 
 ## Onde ficam os dados
 
@@ -73,7 +82,7 @@ npm run dev
 
 ## Instalar o Orbi no Windows
 
-`npm run build:win` gera `dist\Orbi-1.1.0-setup.exe`. Ao abrir o instalador, o Orbi é instalado só para
+`npm run build:win` gera `dist\Orbi-1.2.0-setup.exe`. Ao abrir o instalador, o Orbi é instalado só para
 o seu usuário (sem pedir administrador) e ganha um atalho no menu Iniciar. O instalador não é
 assinado, então o Windows pode avisar "O Windows protegeu o seu PC": clique em **Mais informações**
 e depois em **Executar assim mesmo**. Para desinstalar: Configurações do Windows > Aplicativos.
