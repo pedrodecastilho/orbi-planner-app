@@ -265,6 +265,7 @@ function filaSemCofre(pastaDoCofre: string): FilaDeFoco {
     atual: null,
     proxima: null,
     naFila: 0,
+    ordem: [],
     adiadas: 0,
     total: 0,
     ignoradas: 0
@@ -301,6 +302,7 @@ export function montarFilaDeFoco(
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,
     naFila: fila.length,
+    ordem: fila.map((t) => t.arquivo),
     adiadas: adiadas.length,
     total: tarefas.length,
     ignoradas

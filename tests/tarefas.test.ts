@@ -246,6 +246,7 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
       atual: null,
       proxima: null,
       naFila: 0,
+      ordem: [],
       adiadas: 0,
       total: 0,
       ignoradas: 0

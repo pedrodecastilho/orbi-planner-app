@@ -1,6 +1,6 @@
 <!--
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
-  Captura (Ctrl+N), conclui (Ctrl+Enter), pula (Ctrl+→) e edita (Ctrl+E ou clique no título),
+  Captura (Ctrl+N), conclui (Ctrl+Enter), pula (Ctrl+→), volta (Ctrl+←) e edita (Ctrl+E ou clique no título),
   com aviso de 6 s e Desfazer onde cabe.
   O backup e as demais opções ficam na tela de Configurações (Ctrl+,).
 -->
@@ -35,7 +35,7 @@
   import Faixas from './Faixas.svelte'
   import PainelDeFoco from './PainelDeFoco.svelte'
   import Rodape from './Rodape.svelte'
-  import { temposDaTroca, type FaseDaTroca } from '../troca'
+  import { puladasAoVoltar, temposDaTroca, type FaseDaTroca } from '../troca'
 
   interface Props {
     aoEscolherOutraPasta: () => void
@@ -283,22 +283,11 @@
     void window.api.fazerBackup().then(aplicar)
   }
 
-  async function pular(): Promise<void> {
-    const tarefa = fila?.atual
-    if (!tarefa || ocupado || popupAberto || estaNoBloco(relogio) || (fila?.naFila ?? 0) < 2) return
+  // Passa para outra tarefa sem mexer nos arquivos: só muda a ordem na memória (`puladas`).
+  async function trocarDeTarefa(novas: string[], aviso: Aviso): Promise<void> {
     ocupado = true
-    const antes = [...puladas]
-    puladas = [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo]
-    mostrarAviso(
-      {
-        texto: `Pulada: ${tarefa.titulo}.`,
-        desfazer: async () => {
-          puladas = antes
-          await atualizarFila()
-        }
-      },
-      6
-    )
+    puladas = novas
+    mostrarAviso(aviso, 6)
     try {
       await sairDaTarefa(false)
       await atualizarFila()
@@ -307,6 +296,36 @@
       troca = 'repouso'
       ocupado = false
     }
+  }
+
+  function podeTrocar(): boolean {
+    return !(!fila?.atual || ocupado || popupAberto || estaNoBloco(relogio) || fila.naFila < 2)
+  }
+
+  // Seta para a direita: a tarefa de agora vai para o fim da fila.
+  async function pular(): Promise<void> {
+    const tarefa = fila?.atual
+    if (!tarefa || !podeTrocar()) return
+    const antes = [...puladas]
+    await trocarDeTarefa(
+      [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo],
+      {
+        texto: `Pulada: ${tarefa.titulo}.`,
+        desfazer: async () => {
+          puladas = antes
+          await atualizarFila()
+        }
+      }
+    )
+  }
+
+  // Seta para a esquerda: o contrário. Volta à última tarefa pulada; se nenhuma foi pulada, a
+  // última da fila passa para a frente (a fila é circular).
+  async function voltar(): Promise<void> {
+    if (!fila || !podeTrocar()) return
+    await trocarDeTarefa(puladasAoVoltar(fila.ordem, puladas), {
+      texto: 'Voltou para a tarefa anterior.'
+    })
   }
 
   // ---- Relógio do Pomodoro (o relógio vive no processo principal; aqui só mostramos e pedimos) ----
@@ -398,6 +417,9 @@
     } else if (evento.ctrlKey && evento.key === 'ArrowRight') {
       evento.preventDefault()
       void pular()
+    } else if (evento.ctrlKey && evento.key === 'ArrowLeft') {
+      evento.preventDefault()
+      void voltar()
     }
   }
 
@@ -600,6 +622,7 @@
         aoAlternarRelogio={alternarRelogio}
         aoConcluir={concluir}
         aoPular={pular}
+        aoVoltar={voltar}
         aoCapturar={abrirCaptura}
         aoEncerrarODia={() => (resumindo = true)}
       />

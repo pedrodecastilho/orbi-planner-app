@@ -26,6 +26,7 @@
     aoAlternarRelogio: () => void
     aoConcluir: () => void
     aoPular: () => void
+    aoVoltar: () => void
     aoCapturar: () => void
     aoEncerrarODia: () => void
   }
@@ -42,6 +43,7 @@
     aoAlternarRelogio,
     aoConcluir,
     aoPular,
+    aoVoltar,
     aoCapturar,
     aoEncerrarODia
   }: Props = $props()
@@ -66,9 +68,51 @@
           animar={troca !== 'entrando'}
         />
       {/if}
-      <button class="o-task titulo" onclick={aoEditar} title="Editar (Ctrl+E)">
-        {fila.atual.titulo}
-      </button>
+      <div class="linha-da-tarefa">
+        <button
+          class="o-icon-button"
+          aria-label="Tarefa anterior"
+          title="Tarefa anterior (Ctrl+←)"
+          onclick={aoVoltar}
+          disabled={ocupado || fila.naFila < 2}
+        >
+          <svg
+            class="o-icon-sm"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path vector-effect="non-scaling-stroke" d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <button class="o-task titulo" onclick={aoEditar} title="Editar (Ctrl+E)">
+          {fila.atual.titulo}
+        </button>
+        <button
+          class="o-icon-button"
+          aria-label="Próxima tarefa"
+          title="Próxima tarefa (Ctrl+→)"
+          onclick={aoPular}
+          disabled={ocupado || fila.naFila < 2}
+        >
+          <svg
+            class="o-icon-sm"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path vector-effect="non-scaling-stroke" d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
       {#if prazo || fila.atual.prioridade === 'alta'}
         <div class="o-chips">
           {#if prazo}
@@ -116,9 +160,6 @@
     </div>
     {#if fila.proxima}
       <p class="o-next">Depois: {fila.proxima.titulo}</p>
-    {/if}
-    {#if fila.naFila >= 2}
-      <button class="link" onclick={aoPular} disabled={ocupado} title="Ctrl+→">Pular</button>
     {/if}
   {:else if fila && fila.total > 0}
     <p class="o-title">Nada na fila agora.</p>
@@ -236,23 +277,12 @@
     font-size: 12px;
     line-height: 16px;
   }
-  .link {
-    background: none;
-    border: none;
-    padding: var(--space-1);
-    font: inherit;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--color-accent-text);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .link:disabled {
-    color: var(--color-text-disabled);
-    cursor: default;
-  }
-  .link:focus-visible {
-    outline: var(--focus-ring-width) solid var(--color-focus-ring);
-    outline-offset: 2px;
+  /* O título da tarefa com as setas de trocar de tarefa nas laterais. */
+  .linha-da-tarefa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    width: 100%;
   }
 </style>
