@@ -6,7 +6,7 @@
   import { onMount } from 'svelte'
   import type { Configuracoes } from '../../../shared/configuracoes'
   import type { InfoDoBackup } from '../../../shared/tipos'
-  import { descreverBackup } from '../backup'
+  import { avisoDeTamanho, descreverBackup } from '../backup'
   import { tocarSom } from '../som'
 
   interface Props {
@@ -84,6 +84,8 @@
   const situacaoDoBackup = $derived(
     fazendo ? 'Fazendo backup…' : (erroDoBackup ?? descreverBackup(ultimo, new Date()))
   )
+
+  const avisoDoTamanho = $derived(fazendo ? null : avisoDeTamanho(ultimo))
 
   function aoTeclar(evento: KeyboardEvent): void {
     if (evento.key === 'Escape') {
@@ -335,6 +337,9 @@
             Fazer agora
           </button>
         </div>
+        {#if avisoDoTamanho}
+          <p class="o-body" role="status">{avisoDoTamanho}</p>
+        {/if}
       </section>
 
       <section>
