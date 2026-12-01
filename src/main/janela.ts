@@ -1,7 +1,7 @@
 // A janela do Orbi: criar, esconder na bandeja, encolher para a barra compacta e lembrar a posição.
 //
 //  - O X esconde a janela na bandeja; o relógio continua rodando. Para fechar de verdade: Sair.
-//  - A janela não tem a moldura do Windows: a tela desenha a própria barra de título (arrastar, minimizar,
+//  - A janela não tem a moldura do Windows: a tela desenha a própria barra de título (arrastar, recolher,
 //    esconder). A barra compacta tem 360 x 56 (a janela cheia, 360 x 560 mais a barra de título). Quem pede é a tela (Ctrl+M, clique
 //    na barra, 1 s sem foco); aqui só mudamos o tamanho e avisamos a tela do modo atual.
 

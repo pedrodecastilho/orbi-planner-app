@@ -1,11 +1,10 @@
-// Os botões da barra de título própria: minimizar e esconder na bandeja (como o X de antes).
+// Os botões da barra de título própria: recolher para a barra compacta (o acordeão fecha) e
+// esconder na bandeja (o X).
 
 import { ipcMain } from 'electron'
-import { esconderAJanela, janelaPrincipal } from '../janela'
+import { definirCompacto, esconderAJanela } from '../janela'
 
 export function registrarABarraDeTitulo(): void {
-  ipcMain.handle('janela-minimizar', (): void => {
-    janelaPrincipal()?.minimize()
-  })
+  ipcMain.handle('janela-recolher', (): void => definirCompacto(true))
   ipcMain.handle('janela-esconder', (): void => esconderAJanela())
 }
