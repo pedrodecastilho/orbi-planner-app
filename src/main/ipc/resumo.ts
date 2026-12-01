@@ -9,6 +9,7 @@ import { calcularResumo } from '../cofre/resumo'
 import { lerConfiguracoes } from '../cofre/configuracoes'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../../shared/resumo'
 import { backupFalhouEm, executarBackup } from './backup'
+import { reiniciarODia } from './relogio'
 import { tocarSomDoOrbi } from './som'
 
 export function registrarOResumo(): void {
@@ -26,6 +27,7 @@ export function registrarOResumo(): void {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre || !cofreEstaPronto(cofre)) return { ok: false, erro: 'Não encontrei o cofre.' }
     await executarBackup(false)
+    await reiniciarODia() // o relógio para e zera; o foco que estava contando entra no resumo
     const dia = dataComTracos(new Date())
     const resumo = calcularResumo(cofre, dia)
     if (backupFalhouEm() === dia) resumo.backupFalhou = true

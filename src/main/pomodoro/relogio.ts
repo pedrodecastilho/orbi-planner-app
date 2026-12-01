@@ -124,6 +124,11 @@ export class Relogio {
     if (evento) this.opcoes.aoAcontecer(evento, estado)
   }
 
+  /** Fim do dia: o relógio para e volta ao começo (25:00, parado, primeiro ciclo), em qualquer fase. */
+  reiniciar(): void {
+    this.mudar(novoRelogio(this.configuracao(this.agora())))
+  }
+
   /** Um pedido da tela: alternar (Espaço, "Iniciar foco", "Pausar", "Retomar"), "Voltar ao foco" ou zerar (ao concluir ou pular). */
   agir(acao: AcaoDoRelogio): void {
     const agora = this.agora()

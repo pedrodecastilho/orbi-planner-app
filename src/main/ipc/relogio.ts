@@ -57,12 +57,20 @@ async function guardarSessao(sessao: SessaoDeFoco, comBackup: boolean): Promise<
   registrarSessaoNoDiario(cofre, sessao)
 }
 
+// Fim do dia: para o relógio e o zera. Se havia foco contando, o trecho é gravado no Diário antes
+// (assim entra no resumo do dia). Preenchida em registrarORelogio.
+let reiniciarODiaDoRelogio: () => Promise<void> = async () => {}
+export function reiniciarODia(): Promise<void> {
+  return reiniciarODiaDoRelogio()
+}
+
 export function registrarORelogio(): void {
   const sessoes = new RastreadorDeSessoes()
   const pastaDeDados = app.getPath('userData')
   // O relógio volta de onde parou (foco contando volta pausado; ver pomodoro/guardado.ts).
   const inicial = restaurar(lerRelogioGuardado(pastaDeDados), Date.now())
   let anterior: EstadoDoRelogio | null = inicial
+  let sessaoGravando: Promise<void> = Promise.resolve()
   // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
   const recorrentes = new ControleDeRecorrentes(Date.now())
   const relogio = new Relogio({
@@ -76,7 +84,7 @@ export function registrarORelogio(): void {
       const fechada = sessoes.observar(anterior, estado, Date.now(), tarefaEmFoco?.titulo ?? null)
       anterior = estado
       gravarRelogio(pastaDeDados, estado, Date.now())
-      if (fechada) void guardarSessao(fechada, true)
+      if (fechada) sessaoGravando = guardarSessao(fechada, true)
       for (const janela of BrowserWindow.getAllWindows()) {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
       }
@@ -102,6 +110,10 @@ export function registrarORelogio(): void {
     }
   })
   relogio.iniciar()
+  reiniciarODiaDoRelogio = async () => {
+    relogio.reiniciar()
+    await sessaoGravando
+  }
   // De 5 em 5 segundos o Orbi marca que está vivo: é daí que o foco recomeça se o app for fechado de repente.
   const batida = setInterval(
     () => gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now()),
