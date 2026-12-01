@@ -12,12 +12,16 @@ import { lerLembretesDoCofre } from '../lembretes/formato'
 import { ControleDeFixos } from '../lembretes/fixos'
 import { ControleDoFimDoDia, HORA_DO_FIM_DO_DIA } from '../lembretes/fimDoDia'
 import { minutosDaHora } from '../../shared/configuracoes'
-import type { LembreteAtivo } from '../../shared/lembretes'
+import {
+  botoesDoLembrete,
+  type LembreteAtivo,
+  type RespostaAoLembrete
+} from '../../shared/lembretes'
 import { executarBackup } from './backup'
 import { notificarETocar } from './som'
 
 // Lembretes de horário fixo (almoço, lanche): avisam na hora, sem esperar a pausa do Pomodoro.
-// Aparecem na janela com Feito e Adiar 10 min; o Windows mostra a notificação (sem som do Windows).
+// Aparecem na janela e na notificação do Windows (sem som do Windows), com Feito e Adiar 10 min.
 export function registrarOsLembretesFixos(): void {
   const fixos = new ControleDeFixos()
   const fimDoDia = new ControleDoFimDoDia()
@@ -50,11 +54,18 @@ export function registrarOsLembretesFixos(): void {
     if (cofre) {
       const novos = fixos.verificar(lerLembretesDoCofre(cofre), agora)
       for (const lembrete of novos) {
-        void notificarETocar({
-          titulo: lembrete.titulo,
-          texto: `São ${lembrete.hora}.`,
-          som: 'lembrete'
-        })
+        // Os mesmos botões da janela, na própria notificação do Windows.
+        const botoes = botoesDoLembrete(lembrete.podeAdiar)
+        void notificarETocar(
+          { titulo: lembrete.titulo, texto: `São ${lembrete.hora}.`, som: 'lembrete' },
+          {
+            textos: botoes.map((b) => b.texto),
+            aoApertar: (posicao) => {
+              const botao = botoes[posicao]
+              if (botao) void responderAoLembrete(lembrete.id, botao.resposta)
+            }
+          }
+        )
       }
       if (novos.length > 0) mudou = true
     }
@@ -91,17 +102,22 @@ export function registrarOsLembretesFixos(): void {
   })
 
   // Feito grava no diário do dia (antes, garante o backup); Adiar volta em 10 minutos, uma vez.
+  // Serve à janela e aos botões da notificação; se o aviso já foi respondido, não faz nada.
+  async function responderAoLembrete(id: string, resposta: RespostaAoLembrete): Promise<void> {
+    const resultado = fixos.responder(id, resposta, new Date())
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (resultado?.resultado === 'feito' && cofre) {
+      await executarBackup(false)
+      registrarLembreteFeito(cofre, resultado.titulo)
+    }
+    avisarATela()
+  }
+
   ipcMain.handle(
     'lembrete-responder',
     async (_evento, id: unknown, resposta: unknown): Promise<LembreteAtivo[]> => {
       if (typeof id === 'string' && (resposta === 'feito' || resposta === 'adiar')) {
-        const resultado = fixos.responder(id, resposta, new Date())
-        const cofre = lerCofreEscolhido(app.getPath('userData'))
-        if (resultado?.resultado === 'feito' && cofre) {
-          await executarBackup(false)
-          registrarLembreteFeito(cofre, resultado.titulo)
-        }
-        avisarATela()
+        await responderAoLembrete(id, resposta)
       }
       return fixos.ativos()
     }

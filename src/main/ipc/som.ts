@@ -11,11 +11,41 @@ import { reuniaoAte } from './reuniao'
 // Notificação do Windows SEM o som do Windows (`silent`) e, em seguida, o som do Orbi, que a tela
 // toca. Com o "Não perturbe" ligado não há som (o visual continua; o Windows decide se mostra).
 // No modo reunião não há notificação nem som: o aviso fica só dentro da janela.
-export async function notificarETocar(aviso: Aviso): Promise<void> {
+// `botoes` (opcional): botões na própria notificação; `aoApertar` recebe a posição do botão.
+export interface BotoesDoAviso {
+  textos: string[]
+  aoApertar: (posicao: number) => void
+}
+
+// O Windows só entrega o clique dos botões enquanto o objeto da notificação existe: guardamos
+// uma referência até o aviso ser fechado ou respondido.
+const notificacoesVivas = new Set<Notification>()
+
+export async function notificarETocar(aviso: Aviso, botoes?: BotoesDoAviso): Promise<void> {
   if (reuniaoAte() !== null) return
   if (Notification.isSupported()) {
-    const notificacao = new Notification({ title: aviso.titulo, body: aviso.texto, silent: true })
-    notificacao.on('click', () => mostrarAJanela())
+    const notificacao = new Notification({
+      title: aviso.titulo,
+      body: aviso.texto,
+      silent: true,
+      ...(botoes
+        ? { actions: botoes.textos.map((text) => ({ type: 'button' as const, text })) }
+        : {})
+    })
+    notificacoesVivas.add(notificacao)
+    const soltar = (): void => void notificacoesVivas.delete(notificacao)
+    notificacao.on('close', soltar)
+    notificacao.on('failed', soltar)
+    notificacao.on('click', () => {
+      soltar()
+      mostrarAJanela()
+    })
+    if (botoes) {
+      notificacao.on('action', (detalhes) => {
+        soltar()
+        botoes.aoApertar(detalhes.actionIndex)
+      })
+    }
     notificacao.on('failed', (_evento, erro) => console.error('[orbi] notificação falhou:', erro))
     notificacao.show()
     console.log(`[orbi] notificação: ${aviso.titulo}`)
