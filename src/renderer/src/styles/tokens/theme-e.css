@@ -1,0 +1,63 @@
+/* Orbi: Tema E: Violeta e menta. Valores do design system; rotina e refeição são deste tema (v1.2). */
+[data-theme="e-light"] {
+  --color-bg: #FFF7F3;
+  --color-surface: #FFE7DF;
+  --color-surface-raised: #FFFFFF;
+  --color-line: #F5D9CF;
+  --color-text: #171738;
+  --color-text-muted: #5E5A78;
+  --color-text-disabled: #B3A9B4;
+  --color-accent: #6660DE;
+  --color-accent-hover: #5751CC;
+  --color-accent-pressed: #4A45B5;
+  --color-accent-text: #5650C9;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #E9E7FB;
+  --color-pause: #2E9C84;
+  --color-pause-text: #217563;
+  --color-pause-soft: #D7F0EA;
+  --color-hydrate: #1F7FB8;
+  --color-hydrate-text: #1A6B9C;
+  --color-hydrate-soft: #DDEFFA;
+  --color-routine: #A0408F;
+  --color-routine-text: #8E3580;
+  --color-routine-soft: #F6E3F2;
+  --color-meal: #C4622D;
+  --color-meal-text: #A24E20;
+  --color-meal-soft: #FBE5D9;
+  --color-alert: #C23E4B;
+  --color-alert-soft: #FDF0F1;
+  --color-focus-ring: #171738;
+  --shadow-float: 0 8px 24px rgba(31,30,28,0.14), 0 1px 3px rgba(31,30,28,0.08);
+}
+[data-theme="e-dark"] {
+  --color-bg: #171738;
+  --color-surface: #222248;
+  --color-surface-raised: #29294F;
+  --color-line: #2D2D58;
+  --color-text: #F4EFF1;
+  --color-text-muted: #ABA7C7;
+  --color-text-disabled: #5F5C85;
+  --color-accent: #8F8AF0;
+  --color-accent-hover: #A29EF3;
+  --color-accent-pressed: #7F7AE6;
+  --color-accent-text: #A5A1F4;
+  --color-on-accent: #171738;
+  --color-accent-soft: #2C2B5E;
+  --color-pause: #61C9B2;
+  --color-pause-text: #61C9B2;
+  --color-pause-soft: #1F3A45;
+  --color-hydrate: #5AB0F0;
+  --color-hydrate-text: #5AB0F0;
+  --color-hydrate-soft: #1D3354;
+  --color-routine: #D88BD0;
+  --color-routine-text: #D88BD0;
+  --color-routine-soft: #3A2142;
+  --color-meal: #F2A070;
+  --color-meal-text: #F2A070;
+  --color-meal-soft: #402A22;
+  --color-alert: #E8707B;
+  --color-alert-soft: #3E2240;
+  --color-focus-ring: #F4EFF1;
+  --shadow-float: 0 8px 24px rgba(0,0,0,0.5);
+}

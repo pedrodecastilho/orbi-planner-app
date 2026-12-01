@@ -23,6 +23,10 @@ export interface Configuracoes {
   somConcluir: boolean
   /** Som opcional ao encerrar o dia (desligado de fábrica). */
   somEncerrar: boolean
+  /** A paleta de cores: 'a' Papel e âmbar, 'd' Marinho e âmbar, 'e' Violeta e menta. */
+  paleta: Paleta
+  /** Claro, escuro, ou o mesmo modo do Windows (automático). */
+  modoDoTema: ModoDoTema
   /** Atalho global de captura rápida, como "Ctrl+Alt+O". Vazio: desligado. */
   atalhoDeCaptura: string
   /** O Windows abre o Orbi ao ligar o computador, já recolhido (só no app instalado). */
@@ -33,6 +37,27 @@ export interface Configuracoes {
   semprePorCima: boolean
   /** Para onde a janela cresce ao expandir: a borda do outro lado fica parada. */
   expandirPara: DirecaoDaExpansao
+}
+
+export const PALETAS = [
+  { id: 'a', nome: 'Papel e âmbar' },
+  { id: 'd', nome: 'Marinho e âmbar' },
+  { id: 'e', nome: 'Violeta e menta' }
+] as const
+export type Paleta = (typeof PALETAS)[number]['id']
+
+export const MODOS_DO_TEMA = [
+  { id: 'automatico', nome: 'Automático' },
+  { id: 'claro', nome: 'Claro' },
+  { id: 'escuro', nome: 'Escuro' }
+] as const
+export type ModoDoTema = (typeof MODOS_DO_TEMA)[number]['id']
+
+export function ehPaleta(valor: unknown): valor is Paleta {
+  return PALETAS.some((x) => x.id === valor)
+}
+export function ehModoDoTema(valor: unknown): valor is ModoDoTema {
+  return MODOS_DO_TEMA.some((x) => x.id === valor)
 }
 
 export type DirecaoDaExpansao = 'cima' | 'baixo'
@@ -66,6 +91,8 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   familiaDeSom: 'feltro',
   somConcluir: false,
   somEncerrar: false,
+  paleta: 'a',
+  modoDoTema: 'automatico',
   atalhoDeCaptura: ATALHO_PADRAO,
   iniciarComWindows: false,
   recolherAoPerderOFoco: true,
@@ -154,6 +181,16 @@ export function conferirPedido(
       }
       valor.atalhoDeCaptura = atalho
     }
+  }
+  if ('paleta' in p) {
+    const lido = p['paleta']
+    if (!ehPaleta(lido)) return { ok: false, erro: 'Escolha uma das paletas.' }
+    valor.paleta = lido
+  }
+  if ('modoDoTema' in p) {
+    const lido = p['modoDoTema']
+    if (!ehModoDoTema(lido)) return { ok: false, erro: 'Escolha automático, claro ou escuro.' }
+    valor.modoDoTema = lido
   }
   if ('familiaDeSom' in p) {
     const lido = p['familiaDeSom']

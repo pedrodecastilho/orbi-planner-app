@@ -1,0 +1,63 @@
+/* Orbi: Tema D: Marinho e âmbar. Valores do design system; rotina e refeição são deste tema (v1.2). */
+[data-theme="d-light"] {
+  --color-bg: #F6F3F8;
+  --color-surface: #E8E1EC;
+  --color-surface-raised: #FFFFFF;
+  --color-line: #DDD4E2;
+  --color-text: #151E3F;
+  --color-text-muted: #585E7C;
+  --color-text-disabled: #A6A2B4;
+  --color-accent: #247BA0;
+  --color-accent-hover: #1F6C8D;
+  --color-accent-pressed: #1A5D7A;
+  --color-accent-text: #1D6786;
+  --color-on-accent: #FFFFFF;
+  --color-accent-soft: #D9E9F1;
+  --color-pause: #B87A0E;
+  --color-pause-text: #8A5A0B;
+  --color-pause-soft: #FCEBD0;
+  --color-hydrate: #3B57C4;
+  --color-hydrate-text: #3550B5;
+  --color-hydrate-soft: #E3E7F8;
+  --color-routine: #8B4A9E;
+  --color-routine-text: #7C3F8E;
+  --color-routine-soft: #F0E4F5;
+  --color-meal: #C2476B;
+  --color-meal-text: #A93A5B;
+  --color-meal-soft: #F8E3EA;
+  --color-alert: #C8322B;
+  --color-alert-soft: #FBEDEC;
+  --color-focus-ring: #151E3F;
+  --shadow-float: 0 8px 24px rgba(31,30,28,0.14), 0 1px 3px rgba(31,30,28,0.08);
+}
+[data-theme="d-dark"] {
+  --color-bg: #151E3F;
+  --color-surface: #1F2A52;
+  --color-surface-raised: #26315C;
+  --color-line: #2A3560;
+  --color-text: #EEEAF1;
+  --color-text-muted: #A9A3BA;
+  --color-text-disabled: #5C6387;
+  --color-accent: #5DB2D8;
+  --color-accent-hover: #74C0E2;
+  --color-accent-pressed: #4BA2C9;
+  --color-accent-text: #5DB2D8;
+  --color-on-accent: #151E3F;
+  --color-accent-soft: #1E3A5C;
+  --color-pause: #FBB13C;
+  --color-pause-text: #FBB13C;
+  --color-pause-soft: #3A3530;
+  --color-hydrate: #94A6F2;
+  --color-hydrate-text: #94A6F2;
+  --color-hydrate-soft: #26305E;
+  --color-routine: #C39AE0;
+  --color-routine-text: #C39AE0;
+  --color-routine-soft: #2E2146;
+  --color-meal: #F08BA8;
+  --color-meal-text: #F08BA8;
+  --color-meal-soft: #3E2030;
+  --color-alert: #F9564F;
+  --color-alert-soft: #3A1D33;
+  --color-focus-ring: #EEEAF1;
+  --shadow-float: 0 8px 24px rgba(0,0,0,0.5);
+}
