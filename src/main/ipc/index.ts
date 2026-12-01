@@ -1,0 +1,30 @@
+// Os "pedidos" que a tela pode fazer ao processo principal. Cada um tem um nome (canal);
+// a ponte (src/preload) expõe só estes e nada mais. Cada arquivo desta pasta cuida de um assunto.
+
+import { app } from 'electron'
+import { lerCofreEscolhido } from '../configuracao'
+import { lerConfiguracoes } from '../cofre/configuracoes'
+import { aplicarInicioComWindows } from '../sistema/inicio'
+import { registrarOBackup } from './backup'
+import { registrarOCofre } from './cofre'
+import { registrarAsConfiguracoes } from './configuracoes'
+import { registrarOsLembretesFixos } from './lembretes'
+import { registrarORelogio } from './relogio'
+import { registrarOResumo } from './resumo'
+import { registrarOSom } from './som'
+import { registrarAsTarefas } from './tarefas'
+
+export function registrarPedidos(): void {
+  // "Iniciar com o Windows" segue o que está nas Configurações (só vale no app instalado).
+  const cofreAtual = lerCofreEscolhido(app.getPath('userData'))
+  if (cofreAtual) aplicarInicioComWindows(lerConfiguracoes(cofreAtual).iniciarComWindows)
+
+  registrarORelogio()
+  registrarOsLembretesFixos()
+  registrarOCofre()
+  registrarAsTarefas()
+  registrarOBackup()
+  registrarAsConfiguracoes()
+  registrarOSom()
+  registrarOResumo()
+}

@@ -1,0 +1,254 @@
+<!--
+  O painel de foco: a tarefa de agora com o anel, os botões por estado, "Depois:" e os estados
+  vazios (fila acabou, nada em foco ainda). Quem decide o que fazer é a tela de foco (Foco.svelte).
+-->
+<script lang="ts">
+  import type { FilaDeFoco } from '../../../shared/tipos'
+  import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
+  import { contextoDoFocoPausado, formatarTempo, legendaDoAnel } from '../relogio'
+  import { descreverPrazo, linhaDeContexto } from '../tarefa'
+  import type { FaseDaTroca } from '../troca'
+  import Anel from './Anel.svelte'
+
+  interface Props {
+    fila: FilaDeFoco | null
+    relogio: EstadoDoRelogio | null
+    /** "agora" em ms, atualizado a cada instante pela tela de foco. */
+    agoraMs: number
+    segurado: boolean
+    troca: FaseDaTroca
+    anelFechado: boolean
+    ocupado: boolean
+    /** O botão Concluir (a tela de foco põe o teclado nele quando entra uma tarefa nova). */
+    botaoConcluir?: HTMLButtonElement
+    aoEditar: () => void
+    aoAlternarRelogio: () => void
+    aoConcluir: () => void
+    aoPular: () => void
+    aoCapturar: () => void
+    aoEncerrarODia: () => void
+  }
+  let {
+    fila,
+    relogio,
+    agoraMs,
+    segurado,
+    troca,
+    anelFechado,
+    ocupado,
+    botaoConcluir = $bindable(),
+    aoEditar,
+    aoAlternarRelogio,
+    aoConcluir,
+    aoPular,
+    aoCapturar,
+    aoEncerrarODia
+  }: Props = $props()
+
+  const prazo = $derived(fila?.atual ? descreverPrazo(fila.atual.prazo, new Date()) : null)
+</script>
+
+<div class="o-panel miolo">
+  {#if fila?.atual}
+    <div class="agora" class:saindo={troca === 'saindo'} class:entrando={troca === 'entrando'}>
+      <p class="o-context">
+        {segurado && relogio?.fase === 'foco'
+          ? contextoDoFocoPausado(relogio)
+          : linhaDeContexto(fila.atual, fila.rotina)}
+      </p>
+      {#if relogio}
+        <Anel
+          progresso={anelFechado ? 1 : calcularProgresso(relogio, agoraMs)}
+          tempo={formatarTempo(restanteAgora(relogio, agoraMs))}
+          legenda={legendaDoAnel(relogio)}
+          {segurado}
+          animar={troca !== 'entrando'}
+        />
+      {/if}
+      <button class="o-task titulo" onclick={aoEditar} title="Editar (Ctrl+E)">
+        {fila.atual.titulo}
+      </button>
+      {#if prazo || fila.atual.prioridade === 'alta'}
+        <div class="o-chips">
+          {#if prazo}
+            <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
+          {/if}
+          {#if fila.atual.prioridade === 'alta'}
+            <span class="o-chip o-chip--focus">Prioridade alta</span>
+          {/if}
+        </div>
+      {/if}
+      <div class="o-actions acoes">
+        {#if segurado}
+          <button class="o-button o-button--primary" onclick={aoAlternarRelogio} title="Espaço">
+            {relogio?.fase === 'parado' ? 'Iniciar foco' : 'Retomar'}
+          </button>
+          <button
+            class="o-button o-button--secondary"
+            bind:this={botaoConcluir}
+            onclick={aoConcluir}
+            disabled={ocupado}
+            title="Ctrl+Enter"
+          >
+            Concluir
+          </button>
+        {:else}
+          <button
+            class="o-button o-button--primary"
+            bind:this={botaoConcluir}
+            onclick={aoConcluir}
+            disabled={ocupado}
+            title="Ctrl+Enter"
+          >
+            Concluir
+          </button>
+          <button
+            class="o-button o-button--secondary"
+            onclick={aoAlternarRelogio}
+            disabled={ocupado}
+            title="Espaço"
+          >
+            Pausar
+          </button>
+        {/if}
+      </div>
+    </div>
+    {#if fila.proxima}
+      <p class="o-next">Depois: {fila.proxima.titulo}</p>
+    {/if}
+    {#if fila.naFila >= 2}
+      <button class="link" onclick={aoPular} disabled={ocupado} title="Ctrl+→">Pular</button>
+    {/if}
+  {:else if fila && fila.total > 0}
+    <p class="o-title">Nada na fila agora.</p>
+    <p class="o-body">
+      {#if fila.adiadas > 0}
+        {fila.adiadas === 1
+          ? '1 tarefa ficou para amanhã.'
+          : `${fila.adiadas} tarefas ficaram para amanhã.`}
+      {:else}
+        Todas as tarefas estão concluídas.
+      {/if}
+    </p>
+    <button class="o-button o-button--primary" onclick={aoEncerrarODia}> Encerrar o dia </button>
+    <button class="o-button o-button--secondary" onclick={aoCapturar}> Capturar tarefa </button>
+  {:else}
+    <p class="o-title">Nada em foco ainda.</p>
+    <p class="o-body">Capture uma tarefa para começar.</p>
+    <button class="o-button o-button--primary" onclick={aoCapturar}>Capturar tarefa</button>
+  {/if}
+  {#if fila && fila.ignoradas > 0}
+    <p class="o-body leitura">
+      {fila.ignoradas === 1
+        ? '1 nota do Orbi não pôde ser lida.'
+        : `${fila.ignoradas} notas do Orbi não puderam ser lidas.`}
+    </p>
+  {/if}
+</div>
+
+<style>
+  /* A janela tem pouca altura: o painel encolhe e, só se o título for muito longo, rola por dentro. */
+  .miolo {
+    flex: 1;
+    min-height: 0;
+    justify-content: center;
+    padding-bottom: var(--space-4);
+    overflow-y: auto;
+  }
+  /* A tarefa de agora fica no meio da janela; "Depois:" desce para o pé. */
+  .agora {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    width: 100%;
+  }
+  .acoes {
+    margin-top: var(--space-2);
+  }
+  /* O título é um botão (clicar abre a edição), mas com cara de texto. */
+  .titulo {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .titulo:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-line);
+    text-underline-offset: 4px;
+  }
+  .titulo:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+  /* A tarefa sai subindo (200 ms) e a próxima entra de baixo (300 ms). */
+  .agora.saindo {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-move)));
+    transition:
+      opacity var(--duration-exit) var(--ease-in),
+      transform var(--duration-exit) var(--ease-in);
+  }
+  .agora.entrando {
+    animation: entrar-tarefa var(--duration-enter) var(--ease-out);
+  }
+  @keyframes entrar-tarefa {
+    from {
+      opacity: 0;
+      transform: translateY(var(--distance-move));
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Com "reduzir animações": nada se desloca, só a opacidade muda (100 ms). */
+  @media (prefers-reduced-motion: reduce) {
+    .agora.saindo {
+      transform: none;
+      transition: opacity var(--duration-instant) var(--ease-in);
+    }
+    .agora.entrando {
+      animation: entrar-tarefa-reduzido var(--duration-instant) var(--ease-out);
+    }
+  }
+  @keyframes entrar-tarefa-reduzido {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .leitura {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .link {
+    background: none;
+    border: none;
+    padding: var(--space-1);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--color-accent-text);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .link:disabled {
+    color: var(--color-text-disabled);
+    cursor: default;
+  }
+  .link:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+</style>

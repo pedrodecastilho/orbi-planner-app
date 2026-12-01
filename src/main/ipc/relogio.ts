@@ -1,0 +1,157 @@
+// O relógio do Pomodoro, a bandeja e o que acontece no fim de cada ciclo.
+
+import { BrowserWindow, app, ipcMain } from 'electron'
+import type { AcaoDoRelogio, EstadoDoRelogio } from '../../shared/relogio'
+import { restanteAgora } from '../../shared/relogio'
+import { lerCofreEscolhido } from '../configuracao'
+import { lerConfiguracaoDoCofre } from '../pomodoro/configuracao'
+import { Relogio } from '../pomodoro/relogio'
+import { descreverAviso } from '../pomodoro/avisos'
+import { somarPomodoro } from '../cofre/pomodoros'
+import { lerLembretesDoCofre } from '../lembretes/formato'
+import { ControleDeRecorrentes } from '../lembretes/recorrentes'
+import { registrarPomodoroNoDiario, registrarSessaoNoDiario } from '../cofre/diario'
+import { gravarRelogio, lerRelogioGuardado, restaurar } from '../pomodoro/guardado'
+import { RastreadorDeSessoes, type SessaoDeFoco } from '../pomodoro/sessoes'
+import { criarBandeja } from '../bandeja'
+import { atualizarABarra } from '../barra/barra'
+import { nomeDeNotaValido } from '../cofre/caminhos'
+import { executarBackup } from './backup'
+import { notificarETocar } from './som'
+
+const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
+  'alternar',
+  'voltar',
+  'zerar',
+  'rotina',
+  'lanche',
+  'almoco'
+]
+
+// O relógio do Pomodoro vive aqui (no processo principal) para continuar certo com a janela escondida.
+// A tela só mostra o estado e pede: Espaço / "Iniciar foco" / "Retomar" (alternar) ou "Voltar ao foco".
+// A tarefa que a tela mostra em foco: é nela que o Orbi soma o pomodoro no fim do ciclo.
+let tarefaEmFoco: { arquivo: string; titulo: string } | null = null
+
+async function contarPomodoro(arquivo: string): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  await executarBackup(false)
+  somarPomodoro(cofre, arquivo)
+}
+
+// O Diário do dia soma todo ciclo de foco, com ou sem tarefa em foco.
+async function contarNoDiario(): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  await executarBackup(false)
+  registrarPomodoroNoDiario(cofre, lerConfiguracaoDoCofre(cofre).focoMin)
+}
+
+// Cada trecho de foco numa tarefa vira uma linha no Diário (e o resumo soma por tarefa).
+async function guardarSessao(sessao: SessaoDeFoco, comBackup: boolean): Promise<void> {
+  const cofre = lerCofreEscolhido(app.getPath('userData'))
+  if (!cofre) return
+  if (comBackup) await executarBackup(false)
+  registrarSessaoNoDiario(cofre, sessao)
+}
+
+export function registrarORelogio(): void {
+  const sessoes = new RastreadorDeSessoes()
+  const pastaDeDados = app.getPath('userData')
+  // O relógio volta de onde parou (foco contando volta pausado; ver pomodoro/guardado.ts).
+  const inicial = restaurar(lerRelogioGuardado(pastaDeDados), Date.now())
+  let anterior: EstadoDoRelogio | null = inicial
+  // Os lembretes recorrentes contam o primeiro intervalo a partir de agora (quando o Orbi abriu).
+  const recorrentes = new ControleDeRecorrentes(Date.now())
+  const relogio = new Relogio({
+    estadoInicial: inicial,
+    lembretesDaPausa: () => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      return cofre ? recorrentes.coletar(lerLembretesDoCofre(cofre), new Date()) : []
+    },
+    lerConfiguracao: () => lerConfiguracaoDoCofre(lerCofreEscolhido(app.getPath('userData'))),
+    aoMudar: (estado) => {
+      const fechada = sessoes.observar(anterior, estado, Date.now(), tarefaEmFoco?.titulo ?? null)
+      anterior = estado
+      gravarRelogio(pastaDeDados, estado, Date.now())
+      if (fechada) void guardarSessao(fechada, true)
+      for (const janela of BrowserWindow.getAllWindows()) {
+        if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
+      }
+    },
+    aoDormir: () => {
+      for (const janela of BrowserWindow.getAllWindows()) {
+        if (!janela.isDestroyed()) janela.webContents.send('relogio-dormiu')
+      }
+    },
+    aoAcontecer: (evento, estado) => {
+      const aviso = descreverAviso(
+        evento,
+        estado.minutosDaFase,
+        tarefaEmFoco?.titulo ?? null,
+        estado.lembretes
+      )
+      void notificarETocar(aviso)
+      // No fim de cada ciclo de foco (não da pausa), soma 1 pomodoro na tarefa que estava em foco.
+      if (evento.tipo === 'fim-do-ciclo') {
+        if (tarefaEmFoco) void contarPomodoro(tarefaEmFoco.arquivo)
+        void contarNoDiario()
+      }
+    }
+  })
+  relogio.iniciar()
+  // De 5 em 5 segundos o Orbi marca que está vivo: é daí que o foco recomeça se o app for fechado de repente.
+  const batida = setInterval(
+    () => gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now()),
+    5000
+  )
+  app.on('before-quit', () => clearInterval(batida))
+  // O botão na barra de tarefas (selo e progresso) acompanha o relógio, uma vez por segundo.
+  const barra = setInterval(
+    () => atualizarABarra(relogio.estadoAtual(), tarefaEmFoco?.titulo ?? null),
+    1000
+  )
+  app.on('before-quit', () => clearInterval(barra))
+  app.on('before-quit', () => {
+    relogio.parar()
+    gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now())
+    // Foco contando ao sair: a sessão acaba agora (sem backup, a gravação é na hora).
+    const fechada = sessoes.encerrar(Date.now())
+    if (fechada) void guardarSessao(fechada, false)
+  })
+
+  // A tela avisa qual tarefa está em foco (ou null se não há nenhuma).
+  ipcMain.handle('tarefa-em-foco', (_evento, tarefa: unknown): void => {
+    const t = tarefa as { arquivo?: unknown; titulo?: unknown } | null
+    tarefaEmFoco =
+      t && nomeDeNotaValido(t.arquivo) && typeof t.titulo === 'string'
+        ? { arquivo: t.arquivo, titulo: t.titulo }
+        : null
+  })
+
+  ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
+
+  ipcMain.handle('relogio-agir', (_evento, acao: unknown): EstadoDoRelogio => {
+    if (ACOES_DO_RELOGIO.includes(acao as AcaoDoRelogio)) relogio.agir(acao as AcaoDoRelogio)
+    return relogio.estadoAtual()
+  })
+
+  // Ícone na bandeja: o menu mostra a tarefa de agora e o tempo, e o comando certo do relógio.
+  criarBandeja({
+    descricao: () => {
+      const e = relogio.estadoAtual()
+      const segundos = Math.ceil(restanteAgora(e, Date.now()) / 1000)
+      const tempo = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
+      return tarefaEmFoco ? `${tarefaEmFoco.titulo} · ${tempo}` : 'Nada em foco'
+    },
+    rotuloDoRelogio: () => {
+      const e = relogio.estadoAtual()
+      if (!tarefaEmFoco) return null
+      if (e.fase === 'parado') return 'Iniciar foco'
+      if (e.fase === 'foco') return e.correndo ? 'Pausar' : 'Retomar'
+      return null
+    },
+    alternarORelogio: () => relogio.agir('alternar')
+  })
+}
