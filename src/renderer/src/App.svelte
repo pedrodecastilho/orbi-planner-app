@@ -44,7 +44,7 @@
   }
 </script>
 
-<div class="janela">
+<div class="janela" class:compacta={compacto}>
   {#if !compacto}
     <BarraDaJanela />
   {/if}
@@ -60,11 +60,16 @@
 </div>
 
 <style>
+  /* Janela cheia: altura fixa (barra de título + tela). Enquanto a janela cresce ou encolhe, o
+     conteúdo não é redesenhado a cada passo: a janela só revela ou esconde. */
   .janela {
-    height: 100%;
+    height: calc(var(--size-window-height) + 32px);
     display: flex;
     flex-direction: column;
     position: relative;
+  }
+  .janela.compacta {
+    height: 100%;
   }
   .corpo {
     flex: 1;

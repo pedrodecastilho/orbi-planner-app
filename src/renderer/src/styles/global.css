@@ -5,6 +5,12 @@ body,
   height: 100%;
 }
 
+/* A janela tem tamanho fixo: nada rola, nem enquanto ela cresce ou encolhe. */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   background: var(--color-bg);
