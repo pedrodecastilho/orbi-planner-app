@@ -63,6 +63,7 @@ lanche_minutos: 15
 almoco_minutos: 60
 hora_fim_do_dia: "18:00"
 volume: 60
+familia_de_som: feltro
 som_concluir_tarefa: false
 som_encerrar_o_dia: false
 iniciar_com_o_windows: false

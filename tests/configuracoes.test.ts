@@ -159,3 +159,39 @@ describe('gravar', () => {
     })
   })
 })
+
+describe('família de som', () => {
+  it('o padrão é o Feltro', () => {
+    expect(CONFIGURACOES_PADRAO.familiaDeSom).toBe('feltro')
+    expect(lerConfiguracoesDoTexto('---\nvolume: 40\n---\n').familiaDeSom).toBe('feltro')
+  })
+
+  it('lê as quatro famílias e volta ao Feltro com um nome inválido', () => {
+    for (const nome of ['feltro', 'madeira', 'vidro', 'respiro']) {
+      expect(lerConfiguracoesDoTexto(`---\nfamilia_de_som: ${nome}\n---\n`).familiaDeSom).toBe(nome)
+    }
+    expect(lerConfiguracoesDoTexto('---\nfamilia_de_som: metal\n---\n').familiaDeSom).toBe('feltro')
+    expect(lerConfiguracoesDoTexto('---\nfamilia_de_som: 3\n---\n').familiaDeSom).toBe('feltro')
+  })
+
+  it('o pedido da tela aceita só famílias conhecidas', () => {
+    expect(conferirPedido({ familiaDeSom: 'vidro' })).toEqual({
+      ok: true,
+      valor: { familiaDeSom: 'vidro' }
+    })
+    expect(conferirPedido({ familiaDeSom: 'metal' })).toMatchObject({ ok: false })
+    expect(conferirPedido({ familiaDeSom: 1 })).toMatchObject({ ok: false })
+  })
+
+  it('grava só a linha da família, sem mexer no resto', () => {
+    const antes = '---\nvolume: 60\nfamilia_de_som: feltro\n---\n\nMinha anotação.\n'
+    const depois = comConfiguracoes(antes, { familiaDeSom: 'respiro' })
+    expect(depois).toBe(antes.replace('familia_de_som: feltro', 'familia_de_som: respiro'))
+  })
+
+  it('um arquivo antigo, sem o campo, ganha a linha ao escolher', () => {
+    const depois = comConfiguracoes('---\nvolume: 60\n---\n', { familiaDeSom: 'madeira' })
+    expect(lerConfiguracoesDoTexto(depois).familiaDeSom).toBe('madeira')
+    expect(depois).toContain('volume: 60')
+  })
+})

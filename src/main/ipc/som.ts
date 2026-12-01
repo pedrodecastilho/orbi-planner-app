@@ -32,11 +32,12 @@ function silenciadoAgora(): number | null {
 // silêncio de 1 hora ou com o volume em zero. O volume vem das Configurações.
 export async function tocarSomDoOrbi(nome: NomeDoSom): Promise<void> {
   if (silenciadoAgora() !== null) return
-  const volume = lerConfiguracoes(lerCofreEscolhido(app.getPath('userData'))).volume
+  const { volume, familiaDeSom } = lerConfiguracoes(lerCofreEscolhido(app.getPath('userData')))
   if (volume === 0) return
   if (await naoPerturbarLigado()) return
   for (const janela of BrowserWindow.getAllWindows()) {
-    if (!janela.isDestroyed()) janela.webContents.send('tocar-som', nome, volume / 100)
+    if (!janela.isDestroyed())
+      janela.webContents.send('tocar-som', nome, volume / 100, familiaDeSom)
   }
 }
 

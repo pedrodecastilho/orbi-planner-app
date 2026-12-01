@@ -77,9 +77,11 @@ const api = {
   informarTarefaEmFoco: (tarefa: { arquivo: string; titulo: string } | null): Promise<void> =>
     ipcRenderer.invoke('tarefa-em-foco', tarefa),
   /** O processo principal pede um som (fim do foco, fim da pausa). Devolve uma função que desfaz o aviso. */
-  aoTocarSom: (quandoTocar: (nome: string, volume: number) => void): (() => void) => {
-    const ouvinte = (_evento: unknown, nome: string, volume: number): void =>
-      quandoTocar(nome, volume)
+  aoTocarSom: (
+    quandoTocar: (nome: string, volume: number, familia: string) => void
+  ): (() => void) => {
+    const ouvinte = (_evento: unknown, nome: string, volume: number, familia: string): void =>
+      quandoTocar(nome, volume, familia)
     ipcRenderer.on('tocar-som', ouvinte)
     return () => ipcRenderer.removeListener('tocar-som', ouvinte)
   },

@@ -18,7 +18,9 @@
 
   onMount(() => {
     // O processo principal pede os sons do Pomodoro; tocam em qualquer tela.
-    const pararSom = window.api.aoTocarSom((nome, volume) => tocarSom(nome, volume))
+    const pararSom = window.api.aoTocarSom((nome, volume, familia) =>
+      tocarSom(nome, volume, familia)
+    )
     void window.api.lerCompacto().then((c) => (compacto = c))
     const pararCompacto = window.api.aoMudarOCompacto((c) => (compacto = c))
     void window.api.estadoInicial().then((inicial) => {
