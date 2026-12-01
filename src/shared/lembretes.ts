@@ -48,3 +48,12 @@ export interface LembreteAtivo {
 }
 
 export type RespostaAoLembrete = 'feito' | 'adiar'
+
+/** Os botões da notificação do Windows, na ordem: Feito primeiro; Adiar só se ainda pode. */
+export function botoesDoLembrete(podeAdiar: boolean): Array<{
+  resposta: RespostaAoLembrete
+  texto: string
+}> {
+  const feito = { resposta: 'feito' as const, texto: 'Feito' }
+  return podeAdiar ? [feito, { resposta: 'adiar' as const, texto: 'Adiar 10 min' }] : [feito]
+}
