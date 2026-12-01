@@ -6,6 +6,7 @@ import {
   gravarPosicao,
   lerPosicao,
   posicaoVisivel,
+  tamanhoDiferente,
   yDaBarra,
   yDaJanelaPelaBarra
 } from '../src/main/posicao'
@@ -103,5 +104,24 @@ describe('janela: sempre por cima e direção da expansão', () => {
     expect(yDaJanelaPelaBarra(900, 56, 56, 'cima')).toBe(900)
     expect(yDaJanelaPelaBarra(900, 560, 56, 'baixo')).toBe(900)
     expect(yDaBarra(900, 560, 56, 'baixo')).toBe(900)
+  })
+})
+
+describe('tamanho da janela', () => {
+  const cheia = { largura: 360, altura: 560 }
+  const barra = { largura: 360, altura: 56 }
+
+  it('igual ao esperado não precisa de ajuste', () => {
+    expect(tamanhoDiferente(cheia, cheia)).toBe(false)
+    expect(tamanhoDiferente(barra, barra)).toBe(false)
+  })
+
+  it('1 px de diferença (escala do Windows) não conta', () => {
+    expect(tamanhoDiferente({ largura: 361, altura: 559 }, cheia)).toBe(false)
+  })
+
+  it('janela cheia quando devia ser a barra é corrigida', () => {
+    expect(tamanhoDiferente(cheia, barra)).toBe(true)
+    expect(tamanhoDiferente({ largura: 400, altura: 56 }, barra)).toBe(true)
   })
 })

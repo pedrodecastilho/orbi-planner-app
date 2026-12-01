@@ -79,3 +79,16 @@ export function yDaJanelaPelaBarra(
 ): number {
   return direcao === 'cima' ? yDaBarra + alturaDaBarra - alturaDaJanela : yDaBarra
 }
+
+/**
+ * O tamanho do conteúdo da janela difere do esperado? Uma diferença de 1 px é arredondamento da
+ * escala do Windows (125%, 150%), não um erro.
+ */
+export function tamanhoDiferente(
+  real: { largura: number; altura: number },
+  esperado: { largura: number; altura: number }
+): boolean {
+  return (
+    Math.abs(real.largura - esperado.largura) > 1 || Math.abs(real.altura - esperado.altura) > 1
+  )
+}
