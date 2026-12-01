@@ -5,12 +5,20 @@
 //    na barra, 1 s sem foco); aqui só mudamos o tamanho e avisamos a tela do modo atual.
 
 import { BrowserWindow, app, screen, shell } from 'electron'
+import { appendFileSync } from 'node:fs'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { DirecaoDaExpansao } from '../shared/configuracoes'
-import { gravarPosicao, lerPosicao, posicaoVisivel, yDaBarra, yDaJanelaPelaBarra } from './posicao'
+import {
+  gravarPosicao,
+  lerPosicao,
+  posicaoVisivel,
+  tamanhoDiferente,
+  yDaBarra,
+  yDaJanelaPelaBarra
+} from './posicao'
 
 // Tamanhos do design system (size-window-width x size-window-height e size-compact-height).
 const LARGURA = 360
@@ -77,6 +85,35 @@ export function definirCompacto(ligado: boolean): void {
     bordaDeBaixoDaBarra = null
   }
   avisarOModo()
+  // O Windows às vezes ignora o pedido de tamanho (visto com a janela em segundo plano): confere.
+  setTimeout(conferirOTamanho, 250)
+}
+
+/**
+ * Garante que a janela tem o tamanho do modo atual (barra compacta ou janela cheia). Se não tem,
+ * corrige mantendo a borda que não se mexe e anota uma linha em janela.log (pasta de dados do app)
+ * para descobrirmos o que causou.
+ */
+function conferirOTamanho(): void {
+  const j = janelaPrincipal()
+  if (!j || !j.isVisible() || j.isMinimized() || j.isMaximized() || j.isFullScreen()) return
+  const [largura, altura] = j.getContentSize()
+  const esperado = { largura: LARGURA, altura: compacto ? ALTURA_COMPACTA : ALTURA }
+  if (!tamanhoDiferente({ largura, altura }, esperado)) return
+  const antes = j.getBounds()
+  j.setContentSize(esperado.largura, esperado.altura)
+  const depois = j.getBounds()
+  if (opcoes.expandirPara === 'cima') {
+    j.setPosition(antes.x, antes.y + antes.height - depois.height)
+  }
+  try {
+    appendFileSync(
+      join(app.getPath('userData'), 'janela.log'),
+      `${new Date().toISOString()} tamanho corrigido: era ${largura}x${altura}, devia ser ${esperado.largura}x${esperado.altura} (${compacto ? 'compacta' : 'cheia'})\n`
+    )
+  } catch {
+    // o registro é só para diagnóstico: se não der para gravar, segue sem ele
+  }
 }
 
 /** Mostra a janela (por padrão, já na versão cheia) e traz para a frente. */
@@ -146,6 +183,11 @@ export function criarJanela(inicio: { recolhida: boolean } & OpcoesDaJanela): vo
 
   // Aberto pelo Windows ao ligar o computador: aparece recolhido, sem tomar o foco.
   esta.on('ready-to-show', () => (inicio.recolhida ? esta.showInactive() : esta.show()))
+
+  // Ao voltar para a janela, confere se ela ainda tem o tamanho do modo atual.
+  esta.on('show', conferirOTamanho)
+  esta.on('restore', conferirOTamanho)
+  esta.on('focus', conferirOTamanho)
 
   // O X só esconde: o relógio e os lembretes continuam. Sair de verdade é pelo menu da bandeja.
   esta.on('close', (evento) => {

@@ -153,7 +153,9 @@
     flex: 1;
     min-height: 0;
     justify-content: center;
-    padding-bottom: var(--space-4);
+    padding-bottom: var(--space-3);
+    /* Pouco espaço entre a tarefa, o "Depois:" e o Pular: com título de 3 linhas tudo ainda cabe. */
+    gap: var(--space-3);
     overflow-y: auto;
   }
   /* A tarefa de agora fica no meio da janela; "Depois:" desce para o pé. */
@@ -163,8 +165,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-4);
+    gap: var(--space-3);
     width: 100%;
+    /* Anel um pouco menor aqui (176 -> 168), para a tela cheia caber sem rolar. */
+    --size-ring: 168px;
   }
   .acoes {
     margin-top: var(--space-2);
