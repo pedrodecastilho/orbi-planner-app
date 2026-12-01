@@ -15,6 +15,8 @@ export interface Configuracoes {
   fimDoDia: string
   /** 0 a 100. */
   volume: number
+  /** O timbre dos sons (uma pasta de sons por família). */
+  familiaDeSom: FamiliaDeSom
   /** Som opcional ao concluir uma tarefa (desligado de fábrica). */
   somConcluir: boolean
   /** Som opcional ao encerrar o dia (desligado de fábrica). */
@@ -31,6 +33,21 @@ export interface Configuracoes {
 
 export type DirecaoDaExpansao = 'cima' | 'baixo'
 
+/** As famílias de som: cada uma tem os mesmos 5 sons, em timbres diferentes. */
+export const FAMILIAS_DE_SOM = [
+  { id: 'feltro', nome: 'Feltro' },
+  { id: 'madeira', nome: 'Madeira' },
+  { id: 'vidro', nome: 'Vidro' },
+  { id: 'respiro', nome: 'Respiro' }
+] as const
+
+export type FamiliaDeSom = (typeof FAMILIAS_DE_SOM)[number]['id']
+
+/** O valor é o nome de uma família conhecida? */
+export function ehFamiliaDeSom(valor: unknown): valor is FamiliaDeSom {
+  return FAMILIAS_DE_SOM.some((f) => f.id === valor)
+}
+
 export const CONFIGURACOES_PADRAO: Configuracoes = {
   focoMin: 25,
   pausaMin: 5,
@@ -42,6 +59,7 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   almocoMin: 60,
   fimDoDia: '18:00',
   volume: 60,
+  familiaDeSom: 'feltro',
   somConcluir: false,
   somEncerrar: false,
   iniciarComWindows: false,
@@ -119,6 +137,11 @@ export function conferirPedido(
       return { ok: false, erro: 'O volume precisa ser de 0 a 100.' }
     }
     valor.volume = lido
+  }
+  if ('familiaDeSom' in p) {
+    const lido = p['familiaDeSom']
+    if (!ehFamiliaDeSom(lido)) return { ok: false, erro: 'Escolha uma das famílias de som.' }
+    valor.familiaDeSom = lido
   }
   for (const campo of [
     'somConcluir',

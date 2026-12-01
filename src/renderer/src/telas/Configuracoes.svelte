@@ -8,6 +8,7 @@
   import type { InfoDoBackup } from '../../../shared/tipos'
   import { avisoDeTamanho, descreverBackup } from '../backup'
   import { tocarSom } from '../som'
+  import { FAMILIAS_DE_SOM, type FamiliaDeSom } from '../../../shared/configuracoes'
 
   interface Props {
     cofre: string | null
@@ -54,6 +55,12 @@
 
   function aoMudarVolume(evento: Event): void {
     void salvar({ volume: Number((evento.currentTarget as HTMLInputElement).value) })
+  }
+
+  // Trocar de família já toca um exemplo, para você ouvir a diferença.
+  async function escolherFamilia(familia: FamiliaDeSom): Promise<void> {
+    await salvar({ familiaDeSom: familia })
+    if (config?.familiaDeSom === familia) tocarSom('lembrete', config.volume / 100, familia)
   }
 
   // ---- Silenciar por 1 hora ----
@@ -229,11 +236,25 @@
             <span class="o-setting__value">{config.volume}%</span>
           </span>
         </label>
+        <div class="o-setting familia">
+          <span id="config-familia">Família do som</span>
+          <div class="o-segmented" role="radiogroup" aria-labelledby="config-familia">
+            {#each FAMILIAS_DE_SOM as familia (familia.id)}
+              <button
+                role="radio"
+                aria-checked={config.familiaDeSom === familia.id}
+                onclick={() => escolherFamilia(familia.id)}
+              >
+                {familia.nome}
+              </button>
+            {/each}
+          </div>
+        </div>
         <div class="o-setting">
           <span>Ouvir um som de teste</span>
           <button
             class="o-setting__link"
-            onclick={() => tocarSom('lembrete', (config?.volume ?? 0) / 100)}
+            onclick={() => tocarSom('lembrete', (config?.volume ?? 0) / 100, config?.familiaDeSom)}
           >
             Ouvir
           </button>
@@ -356,6 +377,21 @@
 </main>
 
 <style>
+  /* Quatro famílias não cabem ao lado do nome: o nome fica em cima e a escolha ocupa a largura toda. */
+  .familia {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+  }
+  .familia :global(.o-segmented) {
+    display: flex;
+  }
+  .familia :global(.o-segmented button) {
+    flex: 1;
+    padding-inline: 0;
+  }
   .tela {
     height: 100%;
     box-sizing: border-box;

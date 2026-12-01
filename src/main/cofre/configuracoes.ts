@@ -10,6 +10,7 @@ import { parse } from 'yaml'
 import {
   CONFIGURACOES_PADRAO,
   conferirPedido,
+  ehFamiliaDeSom,
   minutosDaHora,
   horaDosMinutos,
   type Configuracoes,
@@ -42,6 +43,7 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const p = CONFIGURACOES_PADRAO
   const volume = campos['volume']
   const hora = minutosDaHora(campos['hora_fim_do_dia'])
+  const familia = campos['familia_de_som']
   const somConcluir = campos['som_concluir_tarefa']
   const somEncerrar = campos['som_encerrar_o_dia']
   const iniciar = campos['iniciar_com_o_windows']
@@ -55,6 +57,7 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
       typeof volume === 'number' && Number.isInteger(volume) && volume >= 0 && volume <= 100
         ? volume
         : p.volume,
+    familiaDeSom: ehFamiliaDeSom(familia) ? familia : p.familiaDeSom,
     somConcluir: typeof somConcluir === 'boolean' ? somConcluir : p.somConcluir,
     somEncerrar: typeof somEncerrar === 'boolean' ? somEncerrar : p.somEncerrar,
     iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
@@ -88,6 +91,7 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   almocoMin: 'almoco_minutos',
   fimDoDia: 'hora_fim_do_dia',
   volume: 'volume',
+  familiaDeSom: 'familia_de_som',
   somConcluir: 'som_concluir_tarefa',
   somEncerrar: 'som_encerrar_o_dia',
   iniciarComWindows: 'iniciar_com_o_windows',

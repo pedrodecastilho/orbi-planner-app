@@ -1,27 +1,42 @@
-// Tocar os sons do Orbi (família Feltro). Quem pede é o processo principal, que também decide
-// quando NÃO tocar (Não perturbe ligado, silêncio de 1 hora) e informa o volume das Configurações.
+// Tocar os sons do Orbi. Quem pede é o processo principal, que também decide quando NÃO tocar
+// (Não perturbe ligado, silêncio de 1 hora) e informa o volume e a família das Configurações.
+// Cada família é uma pasta em assets/sons/ com os mesmos 5 arquivos: trocar de família é trocar de pasta.
 
-import fimDoFoco from './assets/sons/orbi-fim-do-foco.wav?url'
-import fimDaPausa from './assets/sons/orbi-fim-da-pausa.wav?url'
-import lembrete from './assets/sons/orbi-lembrete.wav?url'
-import concluirTarefa from './assets/sons/orbi-concluir-tarefa.wav?url'
-import encerrarODia from './assets/sons/orbi-encerrar-o-dia.wav?url'
+import { ehFamiliaDeSom, type FamiliaDeSom } from '../../shared/configuracoes'
 
-const SONS: Record<string, string> = {
-  'fim-do-foco': fimDoFoco,
-  'fim-da-pausa': fimDaPausa,
-  lembrete,
-  'concluir-tarefa': concluirTarefa,
-  'encerrar-o-dia': encerrarODia
+const ARQUIVOS = import.meta.glob('./assets/sons/*/*.wav', {
+  eager: true,
+  query: '?url',
+  import: 'default'
+}) as Record<string, string>
+
+// Nome do pedido (do processo principal) -> nome do arquivo.
+const NOMES_DOS_ARQUIVOS: Record<string, string> = {
+  'fim-do-foco': 'orbi-fim-do-foco',
+  'fim-da-pausa': 'orbi-fim-da-pausa',
+  lembrete: 'orbi-lembrete',
+  'concluir-tarefa': 'orbi-concluir-tarefa',
+  'encerrar-o-dia': 'orbi-encerrar-o-dia'
 }
 
 export const VOLUME_PADRAO = 0.6
+export const FAMILIA_PADRAO: FamiliaDeSom = 'feltro'
 
-/** Toca o som pelo nome. Nome desconhecido ou falha ao tocar não fazem nada (o som é só um reforço). */
-export function tocarSom(nome: string, volume: number = VOLUME_PADRAO): void {
-  const arquivo = SONS[nome]
+/**
+ * Toca o som pelo nome, na família pedida (uma família desconhecida toca o Feltro). Nome desconhecido
+ * ou falha ao tocar não fazem nada (o som é só um reforço).
+ */
+export function tocarSom(
+  nome: string,
+  volume: number = VOLUME_PADRAO,
+  familia: string = FAMILIA_PADRAO
+): void {
+  const arquivo = NOMES_DOS_ARQUIVOS[nome]
   if (!arquivo) return
-  const audio = new Audio(arquivo)
+  const pasta = ehFamiliaDeSom(familia) ? familia : FAMILIA_PADRAO
+  const caminho = ARQUIVOS[`./assets/sons/${pasta}/${arquivo}.wav`]
+  if (!caminho) return
+  const audio = new Audio(caminho)
   audio.volume = Math.min(1, Math.max(0, volume))
   void audio.play().catch(() => undefined)
 }
