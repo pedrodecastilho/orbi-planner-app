@@ -1,7 +1,7 @@
 <!--
   Tela de foco: a tarefa de agora (a primeira da fila) e, embaixo, a próxima.
   Captura (Ctrl+N), conclui (Ctrl+Enter), pula (Ctrl+→), volta (Ctrl+←) e edita (Ctrl+E ou clique no título),
-  com aviso de 6 s e Desfazer onde cabe.
+  com aviso de 6 s e Desfazer onde cabe (pular e voltar não avisam: a animação basta).
   O backup e as demais opções ficam na tela de Configurações (Ctrl+,).
 -->
 <script lang="ts">
@@ -284,10 +284,10 @@
   }
 
   // Passa para outra tarefa sem mexer nos arquivos: só muda a ordem na memória (`puladas`).
-  async function trocarDeTarefa(novas: string[], aviso: Aviso): Promise<void> {
+  // Sem aviso: a animação da troca já mostra que outra tarefa tomou o foco.
+  async function trocarDeTarefa(novas: string[]): Promise<void> {
     ocupado = true
     puladas = novas
-    mostrarAviso(aviso, 6)
     try {
       await sairDaTarefa(false)
       await atualizarFila()
@@ -306,26 +306,17 @@
   async function pular(): Promise<void> {
     const tarefa = fila?.atual
     if (!tarefa || !podeTrocar()) return
-    const antes = [...puladas]
-    await trocarDeTarefa(
-      [...puladas.filter((arquivo) => arquivo !== tarefa.arquivo), tarefa.arquivo],
-      {
-        texto: `Pulada: ${tarefa.titulo}.`,
-        desfazer: async () => {
-          puladas = antes
-          await atualizarFila()
-        }
-      }
-    )
+    await trocarDeTarefa([
+      ...puladas.filter((arquivo) => arquivo !== tarefa.arquivo),
+      tarefa.arquivo
+    ])
   }
 
   // Seta para a esquerda: o contrário. Volta à última tarefa pulada; se nenhuma foi pulada, a
   // última da fila passa para a frente (a fila é circular).
   async function voltar(): Promise<void> {
     if (!fila || !podeTrocar()) return
-    await trocarDeTarefa(puladasAoVoltar(fila.ordem, puladas), {
-      texto: 'Voltou para a tarefa anterior.'
-    })
+    await trocarDeTarefa(puladasAoVoltar(fila.ordem, puladas))
   }
 
   // ---- Relógio do Pomodoro (o relógio vive no processo principal; aqui só mostramos e pedimos) ----
