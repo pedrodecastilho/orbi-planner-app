@@ -79,11 +79,11 @@ describe('selo do ícone', () => {
 
 describe('botão na barra: blocos do dia', () => {
   it('rotina em violeta e lanche em rosa, com o nome do bloco na dica', () => {
-    const rotina = iniciarBloco(novoRelogio(config), config, 'rotina', T0)
+    const rotina = alternar(iniciarBloco(novoRelogio(config), config, 'rotina', T0), config, T0)
     const r = estadoDaBarra(rotina, null, T0 + 5 * MIN)
     expect(r.selo).toEqual({ cor: 'rotina', vazado: false })
     expect(r.dica).toBe('Rotina da manhã · 10:00')
-    const lanche = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    const lanche = alternar(iniciarBloco(novoRelogio(config), config, 'lanche', T0), config, T0)
     expect(estadoDaBarra(lanche, null, T0).selo).toEqual({ cor: 'refeicao', vazado: false })
   })
 })

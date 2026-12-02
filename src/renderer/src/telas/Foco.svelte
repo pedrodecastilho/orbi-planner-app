@@ -14,17 +14,23 @@
   import Resumo from './Resumo.svelte'
   import Configuracoes from './Configuracoes.svelte'
   import Compacta from './Compacta.svelte'
+  import Confirmar from './Confirmar.svelte'
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import type { AvisoDoFimDoDia } from '../../../shared/resumo'
   import type { Configuracoes as DadosDaConfiguracao } from '../../../shared/configuracoes'
   import type { Bloco as NomeDoBloco } from '../../../shared/relogio'
   import type { LembreteAtivo, RespostaAoLembrete } from '../../../shared/lembretes'
-  import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
+  import {
+    blocoNaoIniciado,
+    progresso as calcularProgresso,
+    restanteAgora
+  } from '../../../shared/relogio'
   import {
     AVISO_DE_REINICIO,
     AVISO_DE_SONO,
     nomeDoBloco,
+    refeicaoDoBloco,
     estaNaPausa,
     estaNoBloco,
     estaSegurado,
@@ -152,8 +158,18 @@
   // Fim do dia: tela cheia com o resumo.
   let resumindo = $state(false)
   let configurando = $state(false)
+  // Pergunta rápida por cima da tela ("Interromper o foco?", "Finalizar lanche?").
+  interface Pergunta {
+    pergunta: string
+    detalhe?: string
+    rotuloDeConfirmar: string
+    rotuloDeCancelar: string
+    aoConfirmar: () => void
+  }
+  let perguntando = $state<Pergunta | null>(null)
+
   const popupAberto = $derived(
-    capturando || editando || removida !== null || resumindo || configurando
+    capturando || editando || removida !== null || resumindo || configurando || perguntando !== null
   )
 
   function fecharOResumo(): void {
@@ -340,9 +356,23 @@
     if (menuDeBlocos) void window.api.lerConfiguracoes().then((c) => (duracoes = c))
   }
 
+  // Escolher um bloco só abre a tela dele, parado: o relógio conta quando você tocar em "Iniciar".
+  // Com um pomodoro contando, antes pergunta se pode interromper (ele volta pausado, de onde parou).
   function iniciarBloco(bloco: NomeDoBloco): void {
     menuDeBlocos = false
-    void window.api.agirNoRelogio(bloco).then((e) => (relogio = e))
+    const abrir = (): void => void window.api.agirNoRelogio(bloco).then((e) => (relogio = e))
+    if (relogio?.fase === 'foco' && relogio.correndo) {
+      perguntando = {
+        pergunta: 'Interromper o foco?',
+        detalhe: 'O pomodoro fica pausado e continua de onde parou quando você voltar.',
+        rotuloDeConfirmar: 'Interromper',
+        rotuloDeCancelar: 'Continuar no foco',
+        aoConfirmar: () => {
+          perguntando = null
+          abrir()
+        }
+      }
+    } else abrir()
   }
 
   function alternarRelogioDoBloco(): void {
@@ -351,6 +381,29 @@
 
   function voltarAoFocoDoRelogio(): void {
     void window.api.agirNoRelogio('voltar').then((e) => (relogio = e))
+  }
+
+  // Sair de um lanche ou almoço que já começou pergunta antes: confirmar conclui o bloco e volta ao
+  // pomodoro. Antes de iniciar (ou na rotina) volta direto.
+  function sairDoBloco(): void {
+    if (!relogio || !estaNoBloco(relogio)) return
+    const refeicao = refeicaoDoBloco(relogio)
+    if (!refeicao || blocoNaoIniciado(relogio)) {
+      menuDeBlocos = false
+      voltarAoFocoDoRelogio()
+      return
+    }
+    menuDeBlocos = false
+    perguntando = {
+      pergunta: `Finalizar ${refeicao}?`,
+      detalhe: 'O relógio volta ao pomodoro, pausado, de onde parou.',
+      rotuloDeConfirmar: 'Finalizar',
+      rotuloDeCancelar: 'Continuar',
+      aoConfirmar: () => {
+        perguntando = null
+        voltarAoFocoDoRelogio()
+      }
+    }
   }
 
   function ehCampoDeTexto(alvo: EventTarget | null): boolean {
@@ -597,6 +650,7 @@
         agora={agoraMs}
         depois={fila?.atual?.titulo ?? null}
         aoVoltar={voltarAoFocoDoRelogio}
+        aoFinalizar={sairDoBloco}
         aoPausar={alternarRelogioDoBloco}
         aoMudarItem={() => void atualizarFila()}
       />
@@ -634,11 +688,24 @@
       {ocupado}
       aoAlternarMenu={alternarMenuDeBlocos}
       aoIniciarBloco={iniciarBloco}
+      aoVoltarAoPomodoro={sairDoBloco}
       aoCapturar={abrirCaptura}
       aoEncerrarODia={() => (resumindo = true)}
       aoAbrirConfiguracoes={() => (configurando = true)}
     />
   </main>
+
+  {#if perguntando}
+    {@const p = perguntando}
+    <Confirmar
+      pergunta={p.pergunta}
+      detalhe={p.detalhe}
+      rotuloDeConfirmar={p.rotuloDeConfirmar}
+      rotuloDeCancelar={p.rotuloDeCancelar}
+      aoConfirmar={p.aoConfirmar}
+      aoCancelar={() => (perguntando = null)}
+    />
+  {/if}
 
   {#if capturando}
     <Captura aoSalvar={aoCapturar} aoFechar={() => (capturando = false)} />

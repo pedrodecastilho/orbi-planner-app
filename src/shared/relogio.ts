@@ -8,6 +8,14 @@ export type Fase = 'parado' | 'foco' | 'pausa' | 'pausa-longa' | 'espera-volta' 
 /** Os blocos do dia: contagens por duração, que você inicia (não têm horário fixo). */
 export type Bloco = 'rotina' | 'lanche' | 'almoco'
 
+/** O foco que um bloco do dia interrompeu: volta pausado, de onde parou. */
+export interface FocoInterrompido {
+  ciclo: number
+  restanteMs: number
+  duracaoMs: number
+  minutosDaFase: number
+}
+
 export interface EstadoDoRelogio {
   fase: Fase
   /** Qual ciclo de foco (1 até `voltas`). Nas pausas, o ciclo que acabou de terminar. */
@@ -30,6 +38,8 @@ export interface EstadoDoRelogio {
   lembretes: LembreteDaPausa[]
   /** Qual bloco do dia está contando (só na fase 'bloco'). */
   bloco: Bloco | null
+  /** O foco que o bloco em andamento interrompeu (só na fase 'bloco'; ausente ou null se não havia). */
+  interrompido?: FocoInterrompido | null
 }
 
 export type AcaoDoRelogio = 'alternar' | 'voltar' | 'zerar' | 'rotina' | 'lanche' | 'almoco'
@@ -44,4 +54,9 @@ export function progresso(e: EstadoDoRelogio, agora: number): number {
   if (e.fase === 'espera-volta') return 1
   if (e.duracaoMs <= 0) return 0
   return Math.min(1, Math.max(0, 1 - restanteAgora(e, agora) / e.duracaoMs))
+}
+
+/** O bloco do dia foi escolhido, mas ainda não iniciado (espera o "Iniciar")? */
+export function blocoNaoIniciado(e: EstadoDoRelogio): boolean {
+  return e.fase === 'bloco' && !e.correndo && e.pausadoPor === null
 }

@@ -50,6 +50,7 @@ function iguais(a: EstadoDoRelogio, b: EstadoDoRelogio): boolean {
     a.minutosDaFase === b.minutosDaFase &&
     a.pausadoPor === b.pausadoPor &&
     a.bloco === b.bloco &&
+    JSON.stringify(a.interrompido ?? null) === JSON.stringify(b.interrompido ?? null) &&
     JSON.stringify(a.lembretes) === JSON.stringify(b.lembretes)
   )
 }

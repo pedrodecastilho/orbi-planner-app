@@ -1,10 +1,11 @@
 <!--
   A tela de um bloco do dia (rotina, lanche ou almoço): uma contagem por duração que você iniciou.
-  Lanche e almoço: só "Voltar ao foco agora". Rotina: "Concluir rotina" e Pausar.
+  Antes de iniciar: "Iniciar" e "Voltar ao pomodoro". Depois, lanche e almoço: "Voltar ao foco" (que
+  pergunta se quer finalizar); rotina: "Concluir rotina" e Pausar.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import { blocoNaoIniciado, type EstadoDoRelogio } from '../../../shared/relogio'
   import type { ItemDaRotinaDoDia } from '../../../shared/tipos'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import {
@@ -22,12 +23,18 @@
     agora: number
     /** Título da tarefa que vem depois do bloco (ou null se não há). */
     depois: string | null
+    /** Volta ao pomodoro direto (concluir a rotina, ou desistir de um bloco que não começou). */
     aoVoltar: () => void
+    /** Lanche ou almoço em andamento: a tela de foco pergunta "Finalizar ...?". */
+    aoFinalizar: () => void
+    /** "Iniciar" (antes de começar), "Pausar" e "Retomar" (rotina). */
     aoPausar: () => void
     /** Um item da rotina foi marcado ou desmarcado (a tela de foco relê a fila). */
     aoMudarItem: () => void
   }
-  let { relogio, agora, depois, aoVoltar, aoPausar, aoMudarItem }: Props = $props()
+  let { relogio, agora, depois, aoVoltar, aoFinalizar, aoPausar, aoMudarItem }: Props = $props()
+
+  const naoIniciado = $derived(blocoNaoIniciado(relogio))
 
   const rotina = $derived(relogio.bloco === 'rotina')
 
@@ -89,13 +96,16 @@
     {/if}
   {/if}
   <div class="o-actions">
-    {#if rotina}
+    {#if naoIniciado}
+      <button class="o-button o-button--primary" onclick={aoPausar}>Iniciar</button>
+      <button class="o-button o-button--secondary" onclick={aoVoltar}>Voltar ao pomodoro</button>
+    {:else if rotina}
       <button class="o-button o-button--primary" onclick={aoVoltar}>Concluir rotina</button>
       <button class="o-button o-button--secondary" onclick={aoPausar}>
         {relogio.correndo ? 'Pausar' : 'Retomar'}
       </button>
     {:else}
-      <button class="o-button o-button--secondary" onclick={aoVoltar}>Voltar ao foco agora</button>
+      <button class="o-button o-button--secondary" onclick={aoFinalizar}>Voltar ao foco</button>
     {/if}
   </div>
   <p class="o-next">

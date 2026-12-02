@@ -7,9 +7,15 @@
 //  - O relógio é calculado pelo instante em que a fase termina (`fimEm`), não por contagem de
 //    segundos: continua certo mesmo se o computador atrasar o aplicativo.
 
-import { progresso, restanteAgora, type Bloco, type EstadoDoRelogio } from '../../shared/relogio'
+import {
+  blocoNaoIniciado,
+  progresso,
+  restanteAgora,
+  type Bloco,
+  type EstadoDoRelogio
+} from '../../shared/relogio'
 
-export { progresso, restanteAgora }
+export { blocoNaoIniciado, progresso, restanteAgora }
 
 export interface ConfiguracaoDoPomodoro {
   focoMin: number
@@ -98,7 +104,10 @@ export function alternar(
   agora: number
 ): EstadoDoRelogio {
   if (e.fase === 'parado') return comecarFoco(e.ciclo, config, agora)
-  if (e.fase === 'bloco') return e.bloco === 'rotina' ? pausarOuRetomar(e, agora) : e
+  if (e.fase === 'bloco') {
+    // Parado (ainda não iniciado): qualquer bloco começa. Contando: só a rotina pode ser pausada.
+    return !e.correndo || e.bloco === 'rotina' ? pausarOuRetomar(e, agora) : e
+  }
   if (e.fase !== 'foco') return e
   return pausarOuRetomar(e, agora)
 }
@@ -123,8 +132,9 @@ function proximoCiclo(e: EstadoDoRelogio, config: ConfiguracaoDoPomodoro): numbe
 }
 
 /**
- * Começa um bloco do dia (rotina, lanche ou almoço): uma contagem por duração, que você inicia. O
- * foco em andamento não conta como pomodoro. Ao acabar (ou ao voltar ao foco) o relógio fica parado.
+ * Escolhe um bloco do dia (rotina, lanche ou almoço): o relógio mostra a duração e espera você
+ * iniciar (`alternar`). Um foco em andamento ou pausado fica guardado (`interrompido`) e volta
+ * pausado, de onde parou, quando o bloco acaba ou você volta ao foco.
  */
 export function iniciarBloco(
   e: EstadoDoRelogio,
@@ -140,14 +150,43 @@ export function iniciarBloco(
     fase: 'bloco',
     ciclo: proximoCiclo(e, config),
     voltas: config.voltasAtePausaLonga,
-    correndo: true,
-    fimEm: agora + duracaoMs,
+    correndo: false,
+    fimEm: null,
     restanteMs: duracaoMs,
     duracaoMs,
     minutosDaFase: minutos,
     pausadoPor: null,
     lembretes: [],
-    bloco
+    bloco,
+    interrompido:
+      e.fase === 'foco'
+        ? {
+            ciclo: e.ciclo,
+            restanteMs: restanteAgora(e, agora),
+            duracaoMs: e.duracaoMs,
+            minutosDaFase: e.minutosDaFase
+          }
+        : null
+  }
+}
+
+/** Sai do bloco: volta ao foco que ele interrompeu (pausado, de onde parou) ou fica parado no ciclo. */
+function sairDoBloco(e: EstadoDoRelogio, config: ConfiguracaoDoPomodoro): EstadoDoRelogio {
+  const f = e.interrompido
+  if (!f) return pararNoCiclo(e, config)
+  return {
+    fase: 'foco',
+    ciclo: f.ciclo,
+    voltas: config.voltasAtePausaLonga,
+    correndo: false,
+    fimEm: null,
+    restanteMs: f.restanteMs,
+    duracaoMs: f.duracaoMs,
+    minutosDaFase: f.minutosDaFase,
+    pausadoPor: 'voce',
+    lembretes: [],
+    bloco: null,
+    interrompido: null
   }
 }
 
@@ -175,7 +214,7 @@ export function voltarAoFoco(
   config: ConfiguracaoDoPomodoro,
   agora: number
 ): EstadoDoRelogio {
-  if (e.fase === 'bloco') return pararNoCiclo(e, config)
+  if (e.fase === 'bloco') return sairDoBloco(e, config)
   if (e.fase !== 'pausa' && e.fase !== 'pausa-longa' && e.fase !== 'espera-volta') return e
   const proximo = e.ciclo >= config.voltasAtePausaLonga ? 1 : e.ciclo + 1
   return comecarFoco(proximo, config, agora)
@@ -225,9 +264,9 @@ export function avancar(
     }
   }
 
-  // Fim de um bloco do dia: o relógio fica parado, pronto para o próximo foco.
+  // Fim de um bloco do dia: volta ao foco que ele interrompeu (pausado) ou fica parado, pronto para o próximo.
   if (e.fase === 'bloco' && e.bloco) {
-    return { estado: pararNoCiclo(e, config), evento: { tipo: 'fim-do-bloco', bloco: e.bloco } }
+    return { estado: sairDoBloco(e, config), evento: { tipo: 'fim-do-bloco', bloco: e.bloco } }
   }
 
   // Fim da pausa: o relógio espera você voltar.
