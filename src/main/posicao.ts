@@ -106,3 +106,47 @@ export function passoDaAnimacao(origem: number, destino: number, t: number): num
   const suave = 1 - Math.pow(1 - p, 3)
   return Math.round(origem + (destino - origem) * suave)
 }
+
+/** A versão mínima da barra compacta: só o anel, numa janela quadrada. */
+export const LADO_DA_MINIMA = 48
+
+interface Retangulo {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Onde fica a janela mínima quando a barra encolhe: o canto esquerdo não muda e o centro na vertical também. */
+export function minimaDaBarra(barra: Retangulo): Retangulo {
+  return {
+    x: barra.x,
+    y: barra.y + Math.round((barra.height - LADO_DA_MINIMA) / 2),
+    width: LADO_DA_MINIMA,
+    height: LADO_DA_MINIMA
+  }
+}
+
+/** O contrário de `minimaDaBarra`: onde fica a barra (de certo tamanho) quando a mínima abre. */
+export function barraDaMinima(minima: Retangulo, largura: number, altura: number): Retangulo {
+  return {
+    x: minima.x,
+    y: minima.y - Math.round((altura - minima.height) / 2),
+    width: largura,
+    height: altura
+  }
+}
+
+/** O ponto (o cursor) está dentro da janela, com uma folga em volta? */
+export function pontoNaJanela(
+  ponto: { x: number; y: number },
+  janela: Retangulo,
+  folga = 0
+): boolean {
+  return (
+    ponto.x >= janela.x - folga &&
+    ponto.x <= janela.x + janela.width + folga &&
+    ponto.y >= janela.y - folga &&
+    ponto.y <= janela.y + janela.height + folga
+  )
+}

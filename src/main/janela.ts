@@ -4,6 +4,8 @@
 //  - A janela não tem a moldura do Windows: a tela desenha a própria barra de título (arrastar, recolher,
 //    esconder). A barra compacta tem 360 x 56 (a janela cheia, 360 x 560 mais a barra de título). Quem pede é a tela (Ctrl+M, clique
 //    na barra, 1 s sem foco); aqui só mudamos o tamanho e avisamos a tela do modo atual.
+//  - Recolhida, a janela tem dois tamanhos: a barra (360 x 56, que aparece com o mouse por cima) e a mínima
+//    (só o anel, 48 x 48). Recolher faz a janela virar barra e depois encolher para a mínima.
 
 import { BrowserWindow, app, screen, shell, systemPreferences } from 'electron'
 import { appendFileSync } from 'node:fs'
@@ -15,9 +17,13 @@ import type { DirecaoDaExpansao } from '../shared/configuracoes'
 import {
   DURACAO_AO_EXPANDIR,
   DURACAO_AO_RECOLHER,
+  barraDaMinima,
   gravarPosicao,
+  LADO_DA_MINIMA,
   lerPosicao,
+  minimaDaBarra,
   passoDaAnimacao,
+  pontoNaJanela,
   posicaoVisivel,
   tamanhoDiferente,
   yDaBarra,
@@ -40,7 +46,9 @@ export interface OpcoesDaJanela {
 }
 
 let janela: BrowserWindow | null = null
-let compacto = false
+// O que a janela mostra: a versão cheia, a barra compacta ou a mínima (só o anel).
+type Modo = 'cheia' | 'barra' | 'minima'
+let modo: Modo = 'cheia'
 let saindo = false
 let opcoes: OpcoesDaJanela = { semprePorCima: true, expandirPara: 'cima' }
 // Ao expandir para cima, a borda de baixo onde a barra estava (para voltar ao mesmo lugar ao recolher,
@@ -48,7 +56,11 @@ let opcoes: OpcoesDaJanela = { semprePorCima: true, expandirPara: 'cima' }
 let bordaDeBaixoDaBarra: number | null = null
 
 export function estaCompacto(): boolean {
-  return compacto
+  return modo !== 'cheia'
+}
+
+export function estaMinima(): boolean {
+  return modo === 'minima'
 }
 
 export function janelaPrincipal(): BrowserWindow | null {
@@ -61,7 +73,14 @@ export function marcarSaida(): void {
 }
 
 function avisarOModo(): void {
-  janelaPrincipal()?.webContents.send('compacto-mudou', compacto)
+  janelaPrincipal()?.webContents.send('compacto-mudou', modo !== 'cheia')
+  janelaPrincipal()?.webContents.send('minima-mudou', modo === 'minima')
+}
+
+/** O tamanho do conteúdo da janela em cada modo. */
+function tamanhoDoModo(m: Modo): { largura: number; altura: number } {
+  if (m === 'minima') return { largura: LADO_DA_MINIMA, altura: LADO_DA_MINIMA }
+  return { largura: LARGURA, altura: m === 'barra' ? ALTURA_COMPACTA : ALTURA }
 }
 
 /** Aplica as opções das Configurações (sempre por cima, direção da expansão). */
@@ -74,7 +93,7 @@ export function aplicarOpcoesDaJanela(novas: OpcoesDaJanela): void {
 let animacao: ReturnType<typeof setInterval> | null = null
 
 /** Leva a janela do tamanho e lugar de agora até `destino`, de forma suave (ou de uma vez). */
-function animarAte(j: BrowserWindow, destino: Electron.Rectangle): void {
+function animarAte(j: BrowserWindow, destino: Electron.Rectangle, depois?: () => void): void {
   if (animacao) clearInterval(animacao)
   const origem = j.getBounds()
   // Com "efeitos de animação" desligados no Windows, o tamanho muda de uma vez.
@@ -84,6 +103,7 @@ function animarAte(j: BrowserWindow, destino: Electron.Rectangle): void {
     animacao = null
     // O Windows às vezes ignora o pedido de tamanho (visto com a janela em segundo plano): confere.
     setTimeout(conferirOTamanho, 50)
+    depois?.()
   }
   if (semAnimacao) {
     j.setBounds(destino)
@@ -112,31 +132,97 @@ function animarAte(j: BrowserWindow, destino: Electron.Rectangle): void {
   }, 16)
 }
 
+// Mouse por cima da mínima: a barra aparece e fica enquanto o cursor estiver sobre ela.
+let vigiaDoMouse: ReturnType<typeof setInterval> | null = null
+const ESPERA_PARA_ENCOLHER = 500
+
+function pararDeVigiarOMouse(): void {
+  if (vigiaDoMouse) clearInterval(vigiaDoMouse)
+  vigiaDoMouse = null
+}
+
+function vigiarOMouse(): void {
+  pararDeVigiarOMouse()
+  let foraDesde: number | null = null
+  vigiaDoMouse = setInterval(() => {
+    const j = janelaPrincipal()
+    if (!j || modo !== 'barra' || animacao) return
+    if (pontoNaJanela(screen.getCursorScreenPoint(), j.getBounds(), 4)) {
+      foraDesde = null
+      return
+    }
+    foraDesde ??= Date.now()
+    if (Date.now() - foraDesde >= ESPERA_PARA_ENCOLHER) irPara('minima')
+  }, 100)
+}
+
+/** Mouse sobre a mínima: vira barra (e volta sozinha para a mínima quando o mouse sai). */
+export function mostrarABarra(): void {
+  if (modo !== 'minima') return
+  irPara('barra')
+  vigiarOMouse()
+}
+
 /**
- * Troca entre a janela cheia e a barra compacta, crescendo ou encolhendo com animação. Expandindo
- * "para baixo", o canto de cima não muda; "para cima", a borda de baixo não muda (a janela não sai
- * da tela por cima). A tela é avisada no começo: ela já desenha o novo modo enquanto a janela anda.
+ * Pede o modo recolhido (`true`) ou a janela cheia (`false`). Recolher a partir da janela cheia passa
+ * pela barra: a janela vira barra e, um instante depois, encolhe para a mínima.
  */
 export function definirCompacto(ligado: boolean): void {
+  if (!janelaPrincipal()) return
+  if (!ligado) return irPara('cheia')
+  if (modo === 'cheia') {
+    irPara('barra', () => {
+      setTimeout(() => {
+        if (modo === 'barra') irPara('minima')
+      }, 250)
+    })
+  } else if (modo === 'barra') {
+    irPara('minima')
+  }
+}
+
+/**
+ * Troca o modo da janela, crescendo ou encolhendo com animação. Expandindo "para baixo", o canto de
+ * cima não muda; "para cima", a borda de baixo não muda (a janela não sai da tela por cima). A tela é
+ * avisada no começo: ela já desenha o novo modo enquanto a janela anda.
+ */
+function irPara(novo: Modo, depois?: () => void): void {
   const j = janelaPrincipal()
-  if (!j || compacto === ligado) return
-  compacto = ligado
-  const antes = j.getBounds()
+  if (!j || modo === novo) return
+  const de = modo
+  modo = novo
+  if (novo !== 'barra') pararDeVigiarOMouse()
+  const atual = j.getBounds()
+  let destino: Electron.Rectangle
+  if (novo === 'minima') {
+    destino = minimaDaBarra(atual)
+  } else if (de === 'minima') {
+    // Da mínima para a barra ou para a cheia: parte do lugar que a barra ocupa.
+    const barra = barraDaMinima(atual, LARGURA, ALTURA_COMPACTA)
+    destino = novo === 'barra' ? barra : destinoDaCheia(barra, false)
+  } else {
+    destino = destinoDaCheia(atual, novo === 'barra')
+  }
+  avisarOModo()
+  animarAte(j, destino, depois)
+}
+
+/** Entre a janela cheia e a barra: o canto de cima ou a borda de baixo fica parado. */
+function destinoDaCheia(antes: Electron.Rectangle, paraABarra: boolean): Electron.Rectangle {
   // Sem a moldura do Windows, o tamanho da janela é o do conteúdo.
-  const altura = ligado ? ALTURA_COMPACTA : ALTURA
+  const altura = paraABarra ? ALTURA_COMPACTA : ALTURA
   let y = antes.y
   if (opcoes.expandirPara === 'cima') {
     const borda =
-      ligado && bordaDeBaixoDaBarra !== null ? bordaDeBaixoDaBarra : antes.y + antes.height
-    if (!ligado) bordaDeBaixoDaBarra = borda
+      paraABarra && bordaDeBaixoDaBarra !== null ? bordaDeBaixoDaBarra : antes.y + antes.height
+    if (!paraABarra) bordaDeBaixoDaBarra = borda
     else bordaDeBaixoDaBarra = null
     const topoDaTela = screen.getDisplayMatching(antes).workArea.y
     y = Math.max(topoDaTela, borda - altura)
   } else {
     bordaDeBaixoDaBarra = null
   }
-  avisarOModo()
-  animarAte(j, { x: antes.x, y, width: LARGURA, height: altura })
+  return { x: antes.x, y, width: LARGURA, height: altura }
 }
 
 /**
@@ -149,18 +235,18 @@ function conferirOTamanho(): void {
   if (animacao) return // a animação termina e confere
   if (!j || !j.isVisible() || j.isMinimized() || j.isMaximized() || j.isFullScreen()) return
   const [largura, altura] = j.getContentSize()
-  const esperado = { largura: LARGURA, altura: compacto ? ALTURA_COMPACTA : ALTURA }
+  const esperado = tamanhoDoModo(modo)
   if (!tamanhoDiferente({ largura, altura }, esperado)) return
   const antes = j.getBounds()
   j.setContentSize(esperado.largura, esperado.altura)
   const depois = j.getBounds()
-  if (opcoes.expandirPara === 'cima') {
+  if (modo !== 'minima' && opcoes.expandirPara === 'cima') {
     j.setPosition(antes.x, antes.y + antes.height - depois.height)
   }
   try {
     appendFileSync(
       join(app.getPath('userData'), 'janela.log'),
-      `${new Date().toISOString()} tamanho corrigido: era ${largura}x${altura}, devia ser ${esperado.largura}x${esperado.altura} (${compacto ? 'compacta' : 'cheia'})\n`
+      `${new Date().toISOString()} tamanho corrigido: era ${largura}x${altura}, devia ser ${esperado.largura}x${esperado.altura} (${modo})\n`
     )
   } catch {
     // o registro é só para diagnóstico: se não der para gravar, segue sem ele
@@ -207,12 +293,17 @@ export function criarJanela(inicio: { recolhida: boolean } & OpcoesDaJanela): vo
   }
   const posicao =
     candidata && posicaoVisivel(candidata, LARGURA, altura, areas) ? candidata : undefined
+  // Aberto já recolhido, a janela começa na mínima (só o anel), no lugar onde a barra ficaria.
+  const minima =
+    inicio.recolhida && posicao
+      ? minimaDaBarra({ ...posicao, width: LARGURA, height: ALTURA_COMPACTA })
+      : null
 
-  compacto = inicio.recolhida
+  modo = inicio.recolhida ? 'minima' : 'cheia'
   janela = new BrowserWindow({
-    width: LARGURA,
-    height: inicio.recolhida ? ALTURA_COMPACTA : ALTURA,
-    ...posicao,
+    width: tamanhoDoModo(modo).largura,
+    height: tamanhoDoModo(modo).altura,
+    ...(minima ? { x: minima.x, y: minima.y } : posicao),
     // Sem a moldura do Windows (frame: false): o tamanho é o da janela toda.
     frame: false,
     useContentSize: true,
@@ -256,14 +347,21 @@ export function criarJanela(inicio: { recolhida: boolean } & OpcoesDaJanela): vo
       if (esta.isDestroyed() || esta.isMinimized()) return
       const [x, y] = esta.getPosition()
       const alturaDoConteudo = esta.getContentBounds().height
-      gravarPosicao(pastaDeDados, {
-        x,
-        y: yDaBarra(y, alturaDoConteudo, ALTURA_COMPACTA, opcoes.expandirPara)
-      })
+      // Na mínima, a posição guardada é a da barra que ela vira (centrada na mesma altura).
+      const yDaBarraGuardada =
+        modo === 'minima'
+          ? barraDaMinima(
+              { x, y, width: LADO_DA_MINIMA, height: alturaDoConteudo },
+              LARGURA,
+              ALTURA_COMPACTA
+            ).y
+          : yDaBarra(y, alturaDoConteudo, ALTURA_COMPACTA, opcoes.expandirPara)
+      gravarPosicao(pastaDeDados, { x, y: yDaBarraGuardada })
     }, 500)
   })
   esta.on('closed', () => {
     clearTimeout(esperando)
+    pararDeVigiarOMouse()
     janela = null
   })
 

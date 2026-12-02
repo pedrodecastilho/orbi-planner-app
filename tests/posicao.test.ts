@@ -3,8 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  barraDaMinima,
   gravarPosicao,
   lerPosicao,
+  LADO_DA_MINIMA,
+  minimaDaBarra,
+  pontoNaJanela,
   passoDaAnimacao,
   posicaoVisivel,
   tamanhoDiferente,
@@ -152,5 +156,31 @@ describe('animação da janela', () => {
 
   it('sem mudança de valor, fica parado', () => {
     expect(passoDaAnimacao(360, 360, 0.4)).toBe(360)
+  })
+})
+
+describe('janela mínima (só o anel)', () => {
+  const barra = { x: 100, y: 200, width: 360, height: 56 }
+
+  it('a mínima fica no canto esquerdo e centrada na altura da barra', () => {
+    expect(minimaDaBarra(barra)).toEqual({
+      x: 100,
+      y: 204,
+      width: LADO_DA_MINIMA,
+      height: LADO_DA_MINIMA
+    })
+  })
+
+  it('abrir a barra de novo devolve o lugar original', () => {
+    const minima = minimaDaBarra(barra)
+    expect(barraDaMinima(minima, 360, 56)).toEqual(barra)
+  })
+
+  it('o cursor dentro da janela (ou na folga) conta; fora não', () => {
+    const j = { x: 100, y: 200, width: 48, height: 48 }
+    expect(pontoNaJanela({ x: 120, y: 220 }, j)).toBe(true)
+    expect(pontoNaJanela({ x: 99, y: 220 }, j)).toBe(false)
+    expect(pontoNaJanela({ x: 99, y: 220 }, j, 4)).toBe(true)
+    expect(pontoNaJanela({ x: 200, y: 220 }, j, 4)).toBe(false)
   })
 })
