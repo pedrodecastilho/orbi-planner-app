@@ -133,7 +133,7 @@
     justify-content: space-between;
     gap: var(--space-3);
   }
-  /* Aviso temporário (Concluída, Pulada...): flutua por cima do rodapé e não empurra a tela. */
+  /* Aviso temporário (Concluída, Capturada...): flutua por cima do rodapé e não empurra a tela. */
   .toast {
     position: absolute;
     left: var(--space-4);
