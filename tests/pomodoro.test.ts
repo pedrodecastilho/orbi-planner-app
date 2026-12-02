@@ -14,6 +14,7 @@ import {
   voltarAoFoco,
   zerar,
   iniciarBloco,
+  blocoNaoIniciado,
   type ConfiguracaoDoPomodoro,
   type EventoDoRelogio
 } from '../src/main/pomodoro/motor'
@@ -350,8 +351,25 @@ describe('motor: zerar ao concluir ou pular', () => {
 })
 
 describe('motor: blocos do dia', () => {
-  it('lanche: conta 15 min, não é pomodoro e ao acabar o relógio fica parado em 25:00', () => {
+  it('o bloco escolhido espera o "Iniciar": abre parado, sem contar', () => {
     const e = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    expect(e).toMatchObject({
+      fase: 'bloco',
+      bloco: 'lanche',
+      correndo: false,
+      fimEm: null,
+      pausadoPor: null,
+      restanteMs: 15 * MIN
+    })
+    expect(blocoNaoIniciado(e)).toBe(true)
+    expect(avancar(e, config, T0 + 60 * MIN).evento).toBeNull()
+    const contando = alternar(e, config, T0 + MIN)
+    expect(contando).toMatchObject({ correndo: true, fimEm: T0 + 16 * MIN })
+    expect(blocoNaoIniciado(contando)).toBe(false)
+  })
+
+  it('lanche: conta 15 min, não é pomodoro e ao acabar o relógio fica parado em 25:00', () => {
+    const e = alternar(iniciarBloco(novoRelogio(config), config, 'lanche', T0), config, T0)
     expect(e).toMatchObject({ fase: 'bloco', bloco: 'lanche', correndo: true, minutosDaFase: 15 })
     expect(avancar(e, config, T0 + 14 * MIN).evento).toBeNull()
     const fim = avancar(e, config, T0 + 15 * MIN)
@@ -373,9 +391,9 @@ describe('motor: blocos do dia', () => {
     expect(v.correndo).toBe(false)
   })
 
-  it('só a rotina pode ser pausada; lanche e almoço não', () => {
+  it('só a rotina pode ser pausada; lanche e almoço, depois de iniciados, não', () => {
     const rotina = alternar(
-      iniciarBloco(novoRelogio(config), config, 'rotina', T0),
+      alternar(iniciarBloco(novoRelogio(config), config, 'rotina', T0), config, T0),
       config,
       T0 + 5 * MIN
     )
@@ -384,18 +402,63 @@ describe('motor: blocos do dia', () => {
     const retomada = alternar(rotina, config, T0 + 20 * MIN)
     expect(retomada.correndo).toBe(true)
     expect(retomada.fimEm).toBe(T0 + 30 * MIN)
-    const lanche = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    const lanche = alternar(iniciarBloco(novoRelogio(config), config, 'lanche', T0), config, T0)
     expect(alternar(lanche, config, T0 + MIN)).toBe(lanche)
   })
 
-  it('começar um bloco durante o foco descarta o pomodoro em andamento e guarda o ciclo', () => {
+  it('escolher um bloco durante o foco guarda o pomodoro; "voltar" o devolve pausado, de onde parou', () => {
     let e = alternar(novoRelogio(config), config, T0)
     e = { ...e, ciclo: 3 }
     const b = iniciarBloco(e, config, 'lanche', T0 + 10 * MIN)
     expect(b.ciclo).toBe(3)
-    const fim = avancar(b, config, T0 + 25 * MIN).estado
-    expect(fim.fase).toBe('parado')
-    expect(alternar(fim, config, T0 + 26 * MIN).ciclo).toBe(3)
+    expect(b.interrompido).toEqual({
+      ciclo: 3,
+      restanteMs: 15 * MIN,
+      duracaoMs: 25 * MIN,
+      minutosDaFase: 25
+    })
+    const volta = voltarAoFoco(b, config, T0 + 12 * MIN)
+    expect(volta).toMatchObject({
+      fase: 'foco',
+      ciclo: 3,
+      correndo: false,
+      fimEm: null,
+      restanteMs: 15 * MIN,
+      duracaoMs: 25 * MIN,
+      pausadoPor: 'voce',
+      bloco: null,
+      interrompido: null
+    })
+    // Retomar continua dos 15 minutos que faltavam.
+    expect(alternar(volta, config, T0 + 13 * MIN).fimEm).toBe(T0 + 28 * MIN)
+  })
+
+  it('foco pausado por você também volta pausado, com o tempo que faltava', () => {
+    const pausado = alternar(alternar(novoRelogio(config), config, T0), config, T0 + 5 * MIN)
+    const b = iniciarBloco(pausado, config, 'almoco', T0 + 30 * MIN)
+    expect(voltarAoFoco(b, config, T0 + 31 * MIN)).toMatchObject({
+      fase: 'foco',
+      correndo: false,
+      restanteMs: 20 * MIN
+    })
+  })
+
+  it('ao fim do bloco, o pomodoro interrompido volta pausado', () => {
+    const foco = alternar(novoRelogio(config), config, T0)
+    const b = alternar(iniciarBloco(foco, config, 'lanche', T0 + 10 * MIN), config, T0 + 10 * MIN)
+    const fim = avancar(b, config, T0 + 25 * MIN)
+    expect(fim.evento).toEqual({ tipo: 'fim-do-bloco', bloco: 'lanche' })
+    expect(fim.estado).toMatchObject({ fase: 'foco', correndo: false, restanteMs: 15 * MIN })
+  })
+
+  it('o bloco escolhido com o relógio parado ou em pausa não guarda foco algum', () => {
+    expect(iniciarBloco(novoRelogio(config), config, 'rotina', T0).interrompido).toBeNull()
+    const { estado: pausa } = avancar(
+      alternar(novoRelogio(config), config, T0),
+      config,
+      T0 + 25 * MIN
+    )
+    expect(iniciarBloco(pausa, config, 'lanche', T0 + 26 * MIN).interrompido).toBeNull()
   })
 
   it('vindo de uma pausa, o próximo foco é o ciclo seguinte', () => {

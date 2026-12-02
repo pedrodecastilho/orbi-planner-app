@@ -80,7 +80,7 @@ describe('relógio guardado: restaurar ao abrir', () => {
   })
 
   it('o Relogio começa do estado restaurado e avisa o fim do bloco que passou enquanto estava fechado', () => {
-    const lanche = iniciarBloco(novoRelogio(config), config, 'lanche', T0) // termina T0 + 15 min
+    const lanche = alternar(iniciarBloco(novoRelogio(config), config, 'lanche', T0), config, T0) // termina T0 + 15 min
     const eventos: EventoDoRelogio[] = []
     let agora = T0 + 20 * MIN
     const r = new Relogio({
@@ -95,5 +95,40 @@ describe('relógio guardado: restaurar ao abrir', () => {
     r.andar()
     expect(eventos).toEqual([{ tipo: 'fim-do-bloco', bloco: 'lanche' }])
     expect(r.estadoAtual().fase).toBe('parado')
+  })
+})
+
+describe('relógio guardado: foco interrompido por um bloco', () => {
+  let pasta: string
+  beforeEach(() => {
+    pasta = mkdtempSync(join(tmpdir(), 'orbi-relogio-'))
+  })
+  afterEach(() => {
+    rmSync(pasta, { recursive: true, force: true })
+  })
+
+  it('o foco guardado pelo bloco sobrevive a fechar e abrir o Orbi', () => {
+    const foco = alternar(novoRelogio(config), config, T0)
+    const bloco = iniciarBloco(foco, config, 'lanche', T0 + 10 * MIN)
+    gravarRelogio(pasta, bloco, T0 + 11 * MIN)
+    const lido = lerRelogioGuardado(pasta)
+    expect(lido?.estado.interrompido).toEqual({
+      ciclo: 1,
+      restanteMs: 15 * MIN,
+      duracaoMs: 25 * MIN,
+      minutosDaFase: 25
+    })
+  })
+
+  it('arquivo antigo, sem o campo, abre como bloco sem foco interrompido', () => {
+    const bloco = iniciarBloco(novoRelogio(config), config, 'lanche', T0)
+    const { interrompido, ...semCampo } = bloco
+    void interrompido
+    writeFileSync(
+      join(pasta, 'relogio.json'),
+      JSON.stringify({ estado: semCampo, vistoEm: T0 }),
+      'utf8'
+    )
+    expect(lerRelogioGuardado(pasta)?.estado.interrompido).toBeNull()
   })
 })

@@ -6,7 +6,10 @@ import {
   estaSegurado,
   formatarTempo,
   fraseDaPausa,
+  fraseDoBloco,
   legendaDoAnel,
+  refeicaoDoBloco,
+  rodapeDoBloco,
   PERIMETRO_DO_ANEL,
   posicaoDoPonto,
   rodapeDaPausa
@@ -113,5 +116,33 @@ describe('estados', () => {
     expect(estaSegurado(estado({ fase: 'foco', correndo: false }))).toBe(true)
     expect(estaSegurado(estado({ fase: 'foco', correndo: true }))).toBe(false)
     expect(estaSegurado(estado({ fase: 'pausa', correndo: true }))).toBe(false)
+  })
+})
+
+describe('bloco do dia ainda não iniciado', () => {
+  const naoIniciado = estado({
+    fase: 'bloco',
+    bloco: 'lanche',
+    correndo: false,
+    fimEm: null,
+    pausadoPor: null,
+    minutosDaFase: 15
+  })
+
+  it('o rodapé diz que o relógio só conta depois do Iniciar', () => {
+    expect(rodapeDoBloco(naoIniciado)).toContain('quando você iniciar')
+    expect(rodapeDoBloco({ ...naoIniciado, pausadoPor: 'voce' })).toBe('O bloco está pausado.')
+  })
+
+  it('a rotina não iniciada não diz "pausada"', () => {
+    const rotina = { ...naoIniciado, bloco: 'rotina' as const }
+    expect(fraseDoBloco(rotina)).toBe('Rotina da manhã pronta para começar.')
+    expect(fraseDoBloco({ ...rotina, pausadoPor: 'voce' })).toBe('Rotina pausada.')
+  })
+
+  it('só lanche e almoço têm nome para a pergunta "Finalizar ...?"', () => {
+    expect(refeicaoDoBloco(naoIniciado)).toBe('lanche')
+    expect(refeicaoDoBloco({ ...naoIniciado, bloco: 'almoco' })).toBe('almoço')
+    expect(refeicaoDoBloco({ ...naoIniciado, bloco: 'rotina' })).toBeNull()
   })
 })

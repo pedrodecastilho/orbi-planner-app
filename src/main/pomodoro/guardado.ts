@@ -10,7 +10,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { EstadoDoRelogio, Fase } from '../../shared/relogio'
+import type { EstadoDoRelogio, Fase, FocoInterrompido } from '../../shared/relogio'
 import { dataComTracos } from '../cofre/datas'
 
 export interface RelogioGuardado {
@@ -24,6 +24,18 @@ const BLOCOS = ['rotina', 'lanche', 'almoco']
 
 function numero(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
+}
+
+function lerInterrompido(v: unknown): FocoInterrompido | null {
+  const f = v as Partial<FocoInterrompido> | null | undefined
+  if (!f || !numero(f.ciclo) || !numero(f.restanteMs) || !numero(f.duracaoMs)) return null
+  if (!numero(f.minutosDaFase)) return null
+  return {
+    ciclo: f.ciclo,
+    restanteMs: f.restanteMs,
+    duracaoMs: f.duracaoMs,
+    minutosDaFase: f.minutosDaFase
+  }
 }
 
 /** O estado lido do arquivo, ou null se está ausente ou estranho. */
@@ -57,7 +69,8 @@ export function lerRelogioGuardado(pastaDeDados: string): RelogioGuardado | null
             ? e.pausadoPor
             : null,
         lembretes: Array.isArray(e.lembretes) ? e.lembretes : [],
-        bloco: e.fase === 'bloco' ? (e.bloco ?? null) : null
+        bloco: e.fase === 'bloco' ? (e.bloco ?? null) : null,
+        ...(e.fase === 'bloco' ? { interrompido: lerInterrompido(e.interrompido) } : {})
       },
       vistoEm: lido.vistoEm as number
     }

@@ -1,6 +1,6 @@
 // Textos e contas do relógio na tela. Fica separado dos componentes para ser testado sem abrir o app.
 
-import type { EstadoDoRelogio } from '../../shared/relogio'
+import { blocoNaoIniciado, type EstadoDoRelogio } from '../../shared/relogio'
 import { fraseDaPausaComLembretes } from '../../shared/lembretes'
 
 /** "25:00", "04:12": minutos e segundos, arredondando para cima (o relógio mostra 00:01 até acabar). */
@@ -102,18 +102,28 @@ export function estaNoBloco(e: EstadoDoRelogio | null): boolean {
   return e !== null && e.fase === 'bloco' && e.bloco !== null
 }
 
+/** "lanche" ou "almoço", para as perguntas ("Finalizar lanche?"); a rotina não tem. */
+export function refeicaoDoBloco(e: EstadoDoRelogio): string | null {
+  return e.bloco === 'lanche' ? 'lanche' : e.bloco === 'almoco' ? 'almoço' : null
+}
+
 export function nomeDoBloco(e: EstadoDoRelogio): string {
   return e.bloco === 'rotina' ? 'Rotina da manhã' : e.bloco === 'lanche' ? 'Lanche' : 'Almoço'
 }
 
 /** A frase do bloco (voz do companheiro sereno). */
 export function fraseDoBloco(e: EstadoDoRelogio): string {
-  if (e.bloco === 'rotina') return e.correndo ? 'Rotina da manhã em andamento.' : 'Rotina pausada.'
+  if (e.bloco === 'rotina') {
+    if (blocoNaoIniciado(e)) return 'Rotina da manhã pronta para começar.'
+    return e.correndo ? 'Rotina da manhã em andamento.' : 'Rotina pausada.'
+  }
   return e.bloco === 'lanche' ? 'Hora do lanche.' : 'Hora do almoço.'
 }
 
-/** "Termina às 10:30" (some quando o relógio do bloco está pausado). */
+/** "Termina às 10:30" (ou, antes de iniciar, quanto dura; pausado, que está pausado). */
 export function rodapeDoBloco(e: EstadoDoRelogio): string {
+  if (blocoNaoIniciado(e))
+    return `O relógio só conta quando você iniciar (${duracaoPorExtenso(e.minutosDaFase)}).`
   if (!e.correndo || e.fimEm === null) return 'O bloco está pausado.'
   const fim = new Date(e.fimEm)
   const hh = String(fim.getHours()).padStart(2, '0')

@@ -14,6 +14,8 @@
     ocupado: boolean
     aoAlternarMenu: () => void
     aoIniciarBloco: (bloco: NomeDoBloco) => void
+    /** Desiste do bloco e volta ao pomodoro (a tela de foco pergunta antes se ele já começou). */
+    aoVoltarAoPomodoro: () => void
     aoCapturar: () => void
     aoEncerrarODia: () => void
     aoAbrirConfiguracoes: () => void
@@ -25,6 +27,7 @@
     ocupado,
     aoAlternarMenu,
     aoIniciarBloco,
+    aoVoltarAoPomodoro,
     aoCapturar,
     aoEncerrarODia,
     aoAbrirConfiguracoes
@@ -46,8 +49,11 @@
           <span class="duracao">{item.min ? duracaoPorExtenso(item.min) : ''}</span>
         </button>
       {/each}
-      {#if relogio?.fase === 'foco' && relogio.correndo}
-        <p class="o-body leitura">O pomodoro em andamento não será contado.</p>
+      {#if estaNoBloco(relogio)}
+        <button class="item voltar" role="menuitem" disabled={ocupado} onclick={aoVoltarAoPomodoro}>
+          <span class="ponto" aria-hidden="true"></span>
+          <span>Voltar ao pomodoro</span>
+        </button>
       {/if}
     </div>
   {/if}
@@ -202,6 +208,9 @@
   }
   .menu-de-blocos .refeicao .ponto {
     background: var(--color-meal);
+  }
+  .menu-de-blocos .voltar .ponto {
+    background: var(--color-accent);
   }
   .menu-de-blocos .duracao {
     margin-left: auto;
