@@ -415,9 +415,12 @@
   }
 
   // ---- Barra compacta e menu da bandeja ----
-  // A janela vira uma barra de 56 px (Ctrl+M, clique na barra, ou 1 s depois de perder o foco, se
-  // estiver ligado nas Configurações). Quem muda o tamanho é o processo principal.
+  // A janela recolhe (Ctrl+M, botão Recolher, ou 1 s depois de perder o foco, se estiver ligado nas
+  // Configurações): vira a barra de 56 px e depois encolhe para a mínima, só o anel. Quem muda o
+  // tamanho é o processo principal.
   let compacto = $state(false)
+  // Recolhida, a janela mostra só o anel (mínima); o mouse por cima abre a barra.
+  let minima = $state(false)
   let recolherAoSair = $state(true)
   let esperandoParaRecolher: ReturnType<typeof setTimeout> | undefined
 
@@ -492,6 +495,8 @@
     void window.api.lerFimDoDiaAtivo().then((a) => (fimDoDia = a))
     void window.api.lerCompacto().then((c) => (compacto = c))
     const pararCompacto = window.api.aoMudarOCompacto((c) => (compacto = c))
+    void window.api.lerMinima().then((m) => (minima = m))
+    const pararMinima = window.api.aoMudarAMinima((m) => (minima = m))
     const pararComandos = window.api.aoReceberComando(aoReceberComando)
     window.addEventListener('blur', aoPerderOFoco)
     window.addEventListener('focus', aoGanharOFoco)
@@ -505,6 +510,7 @@
       pararLembretes()
       pararFimDoDia()
       pararCompacto()
+      pararMinima()
       pararComandos()
       window.removeEventListener('blur', aoPerderOFoco)
       window.removeEventListener('focus', aoGanharOFoco)
@@ -546,7 +552,9 @@
     temAviso={lembretes.length > 0 || fimDoDia !== null}
     podeConcluir={!!fila?.atual && !(relogio && (estaNaPausa(relogio) || estaNoBloco(relogio)))}
     aoConcluir={() => void concluir()}
+    {minima}
     aoExpandir={() => void window.api.definirCompacto(false)}
+    aoMostrarABarra={() => void window.api.mostrarABarra()}
   />
 {:else if fila && !fila.cofreAcessivel}
   <CofreInacessivel

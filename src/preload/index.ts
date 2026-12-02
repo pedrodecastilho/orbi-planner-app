@@ -95,6 +95,16 @@ const api = {
   recolherJanela: (): Promise<void> => ipcRenderer.invoke('janela-recolher'),
   esconderJanela: (): Promise<void> => ipcRenderer.invoke('janela-esconder'),
   lerCompacto: (): Promise<boolean> => ipcRenderer.invoke('compacto-ler'),
+  /** A janela recolhida está na versão mínima (só o anel)? */
+  lerMinima: (): Promise<boolean> => ipcRenderer.invoke('minima-ler'),
+  /** O mouse está sobre a mínima: pede a barra (ela volta sozinha quando o mouse sai). */
+  mostrarABarra: (): Promise<void> => ipcRenderer.invoke('barra-mostrar'),
+  /** A janela recolhida virou a mínima ou a barra. Devolve uma função que desfaz o aviso. */
+  aoMudarAMinima: (quandoMudar: (minima: boolean) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, minima: boolean): void => quandoMudar(minima)
+    ipcRenderer.on('minima-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('minima-mudou', ouvinte)
+  },
   definirCompacto: (ligado: boolean): Promise<void> =>
     ipcRenderer.invoke('compacto-definir', ligado),
   /** A janela virou barra compacta ou voltou à cheia. Devolve uma função que desfaz o aviso. */
