@@ -1,5 +1,5 @@
 <!--
-  A barra compacta (360 x 56): anel pequeno, tarefa, tempo e Concluir. Clicar na barra volta à janela
+  A barra compacta (360 x 56): alça de arrastar, anel pequeno, tarefa, tempo e Concluir. Clicar na barra volta à janela
   cheia (ou Ctrl+M). Um ponto indica aviso esperando resposta.
 -->
 <script lang="ts">
@@ -37,7 +37,16 @@
 
 <div class="o-compact">
   <!-- A alça: arrastar por aqui move a janela (o resto da barra é clicável). -->
-  <div class="alca" aria-hidden="true"></div>
+  <div class="alca" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
+      <circle cx="9" cy="6" r="1.6" />
+      <circle cx="15" cy="6" r="1.6" />
+      <circle cx="9" cy="12" r="1.6" />
+      <circle cx="15" cy="12" r="1.6" />
+      <circle cx="9" cy="18" r="1.6" />
+      <circle cx="15" cy="18" r="1.6" />
+    </svg>
+  </div>
   <button class="barra" onclick={aoExpandir} title="Abrir (Ctrl+M)" aria-label="Abrir o Orbi">
     <Anel {progresso} {tempo} legenda="" {pausa} {bloco} {segurado} compacto />
     <span class="o-compact__task">{texto}</span>
@@ -65,16 +74,17 @@
 </div>
 
 <style>
-  .o-compact {
-    position: relative;
-  }
-  /* Faixa do canto esquerdo (onde ficava a margem): arrasta a janela. */
+  /* Alça visível no canto esquerdo (24 px): arrasta a janela. Ocupa o lugar da margem esquerda. */
   .alca {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: var(--space-3);
+    flex: none;
+    align-self: stretch;
+    width: 24px;
+    margin-left: calc(-1 * var(--space-3));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-muted);
+    cursor: move;
     -webkit-app-region: drag;
   }
   .barra {
