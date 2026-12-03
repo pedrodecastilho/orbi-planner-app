@@ -87,7 +87,7 @@ const ARQUIVOS: Array<[nome: string, texto: string]> = [
   ['Configuracoes.md', CONFIGURACOES]
 ]
 
-const PASTAS = ['Tarefas', 'Rotinas']
+const PASTAS = ['Tarefas', 'Rotinas', 'Projetos']
 
 /** Cria Orbi/ (com Rotina.md, Lembretes.md, Configuracoes.md e Tarefas/) dentro do cofre. */
 export function prepararCofre(pastaDoCofre: string): ResultadoDaPreparacao {

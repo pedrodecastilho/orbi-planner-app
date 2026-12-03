@@ -227,6 +227,7 @@ export function descobrirMudanca(todas: Tarefa[], antes: Tarefa): Mudanca | null
     agora.prioridade !== antes.prioridade ||
     agora.prazo !== antes.prazo ||
     agora.estimativa !== antes.estimativa ||
+    agora.projeto !== antes.projeto ||
     agora.adiadaAte !== antes.adiadaAte
   return mudou ? { tipo: 'alterada', tarefa: agora } : null
 }
