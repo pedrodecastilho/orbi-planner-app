@@ -164,6 +164,9 @@ describe('sessões no Diário', () => {
       adiadas: 0,
       pomodoros: 3,
       focoMinutos: 75,
+      pausaMinutos: 0,
+      lancheMinutos: 0,
+      almocoMinutos: 0,
       tempoPorTarefa: [
         { titulo: 'Relatório | faturamento', minutos: 125, sessoes: 5 },
         { titulo: 'Ler e-mails', minutos: 20, sessoes: 1 }
