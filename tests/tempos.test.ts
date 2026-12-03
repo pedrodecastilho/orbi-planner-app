@@ -104,6 +104,7 @@ describe('diário: tempos de pausa, lanche e almoço', () => {
     lancheMinutos: 15,
     almocoMinutos: 60,
     tempoPorTarefa: [],
+    tempoPorProjeto: [],
     lembretes: {}
   }
 

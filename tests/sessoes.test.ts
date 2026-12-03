@@ -14,12 +14,14 @@ import {
   comMaisUmaSessao,
   lerSessoes,
   linhaDaSessao,
+  tempoPorProjeto,
   tempoPorTarefa
 } from '../src/main/cofre/sessoes'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { blocoDoResumo, registrarSessaoNoDiario } from '../src/main/cofre/diario'
+import { criarTarefa } from '../src/main/cofre/captura'
 import { prepararCofre } from '../src/main/cofre/estrutura'
 import { calcularResumo } from '../src/main/cofre/resumo'
 import type { ResumoDoDia } from '../src/shared/resumo'
@@ -171,6 +173,7 @@ describe('sessões no Diário', () => {
         { titulo: 'Relatório | faturamento', minutos: 125, sessoes: 5 },
         { titulo: 'Ler e-mails', minutos: 20, sessoes: 1 }
       ],
+      tempoPorProjeto: [],
       lembretes: {}
     }
     const bloco = blocoDoResumo(resumo)
@@ -199,6 +202,82 @@ describe('sessões gravadas no cofre', () => {
         { titulo: 'Mensagens', minutos: 20, sessoes: 1 }
       ])
       expect(calcularResumo(pasta, '2026-11-29').tempoPorTarefa).toEqual([])
+    } finally {
+      rmSync(pasta, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('tempo por projeto', () => {
+  const projetos = new Map([
+    ['A', 'Alfa'],
+    ['B', 'Alfa'],
+    ['C', 'Beta | gama']
+  ])
+
+  it('soma as sessões das tarefas de cada projeto; o que não tem projeto fica por último', () => {
+    expect(
+      tempoPorProjeto(
+        [
+          { titulo: 'A', minutos: 25 },
+          { titulo: 'Solta', minutos: 90 },
+          { titulo: 'C', minutos: 40 },
+          { titulo: 'B', minutos: 25 }
+        ],
+        projetos
+      )
+    ).toEqual([
+      { projeto: 'Alfa', minutos: 50, sessoes: 2 },
+      { projeto: 'Beta | gama', minutos: 40, sessoes: 1 },
+      { projeto: null, minutos: 90, sessoes: 1 }
+    ])
+  })
+
+  it('sem nenhuma sessão de projeto, não há seção', () => {
+    expect(tempoPorProjeto([{ titulo: 'Solta', minutos: 25 }], projetos)).toEqual([])
+    expect(tempoPorProjeto([], projetos)).toEqual([])
+  })
+
+  it('o bloco do resumo traz a tabela e escapa o "|" do nome', () => {
+    const resumo: ResumoDoDia = {
+      dia: '2026-11-30',
+      concluidas: [],
+      adiadas: 0,
+      pomodoros: 3,
+      focoMinutos: 75,
+      pausaMinutos: 0,
+      lancheMinutos: 0,
+      almocoMinutos: 0,
+      tempoPorTarefa: [],
+      tempoPorProjeto: [
+        { projeto: 'Beta | gama', minutos: 125, sessoes: 5 },
+        { projeto: null, minutos: 20, sessoes: 1 }
+      ],
+      lembretes: {}
+    }
+    const bloco = blocoDoResumo(resumo)
+    expect(bloco).toContain('### Tempo por projeto')
+    expect(bloco).toContain('| Beta \\| gama | 2 h 5 min | 5 |')
+    expect(bloco).toContain('| Sem projeto | 20 min | 1 |')
+    expect(blocoDoResumo({ ...resumo, tempoPorProjeto: [] })).not.toContain('Tempo por projeto')
+  })
+
+  it('o resumo do dia usa o projeto que a tarefa tem no cofre', () => {
+    const pasta = mkdtempSync(join(tmpdir(), 'orbi-sessoes-proj-'))
+    try {
+      prepararCofre(pasta)
+      criarTarefa(pasta, { titulo: 'Relatório', projeto: 'Alfa' })
+      const s = (ini: number, min: number, tarefa: string): SessaoDeFoco => ({
+        inicioMs: T0 + ini * MIN,
+        fimMs: T0 + (ini + min) * MIN,
+        tarefa
+      })
+      registrarSessaoNoDiario(pasta, s(0, 25, 'Relatório'))
+      registrarSessaoNoDiario(pasta, s(30, 20, 'Outra coisa'))
+      expect(calcularResumo(pasta, '2026-11-30').tempoPorProjeto).toEqual([
+        { projeto: 'Alfa', minutos: 25, sessoes: 1 },
+        { projeto: null, minutos: 20, sessoes: 1 }
+      ])
     } finally {
       rmSync(pasta, { recursive: true, force: true })
     }

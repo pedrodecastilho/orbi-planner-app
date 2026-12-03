@@ -34,6 +34,7 @@ const resumoBase: ResumoDoDia = {
   lancheMinutos: 0,
   almocoMinutos: 0,
   tempoPorTarefa: [],
+  tempoPorProjeto: [],
   lembretes: { Água: 5 }
 }
 
