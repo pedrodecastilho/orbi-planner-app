@@ -2,7 +2,7 @@
 // Não conhece o Electron: quem usa entrega o relógio do computador, a leitura da configuração e
 // o que fazer quando algo muda. Assim os testes usam um relógio falso.
 
-import type { AcaoDoRelogio, EstadoDoRelogio } from '../../shared/relogio'
+import type { AcaoDoRelogio, EstadoDoRelogio, FocoInterrompido } from '../../shared/relogio'
 import type { LembreteDaPausa } from '../../shared/lembretes'
 import {
   alternar,
@@ -11,6 +11,7 @@ import {
   novoRelogio,
   pausarPorSono,
   iniciarBloco,
+  retomarFocoGuardado,
   voltarAoFoco,
   zerar,
   type ConfiguracaoDoPomodoro,
@@ -125,6 +126,11 @@ export class Relogio {
     }
     this.mudar(estado)
     if (evento) this.opcoes.aoAcontecer(evento, estado)
+  }
+
+  /** Continuar o foco que ficou pendente de ontem: só se o relógio ainda está parado. */
+  retomarFoco(foco: FocoInterrompido): void {
+    this.mudar(retomarFocoGuardado(this.estado, this.configuracao(this.agora()), foco))
   }
 
   /** Fim do dia: o relógio para e volta ao começo (25:00, parado, primeiro ciclo), em qualquer fase. */

@@ -16,6 +16,15 @@ import {
   registrarTempoNoDiario
 } from '../cofre/diario'
 import { gravarRelogio, lerRelogioGuardado, restaurar } from '../pomodoro/guardado'
+import {
+  apagarPendente,
+  focoEmAberto,
+  gravarPendente,
+  pendenteDoRelogioGuardado,
+  pendenteParaPerguntar,
+  type Pendente
+} from '../pomodoro/pendente'
+import { dataComTracos } from '../cofre/datas'
 import { RastreadorDeSessoes, type SessaoDeFoco } from '../pomodoro/sessoes'
 import { RastreadorDeTempos, type TrechoDeTempo } from '../pomodoro/tempos'
 import { criarBandeja } from '../bandeja'
@@ -84,7 +93,12 @@ export function registrarORelogio(): void {
   const tempos = new RastreadorDeTempos()
   const pastaDeDados = app.getPath('userData')
   // O relógio volta de onde parou (foco contando volta pausado; ver pomodoro/guardado.ts).
-  const inicial = restaurar(lerRelogioGuardado(pastaDeDados), Date.now())
+  const guardado = lerRelogioGuardado(pastaDeDados)
+  const inicial = restaurar(guardado, Date.now())
+  // Um foco que ficou em aberto de outro dia vira "pendente": o relógio começa do zero e a tela
+  // pergunta, depois da rotina da manhã, se você quer continuar de onde parou.
+  const deOntem = pendenteDoRelogioGuardado(guardado, Date.now())
+  if (deOntem) gravarPendente(pastaDeDados, deOntem)
   let anterior: EstadoDoRelogio | null = inicial
   let anteriorDoTempo: EstadoDoRelogio | null = inicial
   let sessaoGravando: Promise<void> = Promise.resolve()
@@ -103,7 +117,7 @@ export function registrarORelogio(): void {
     aoMudar: (estado) => {
       const fechada = sessoes.observar(anterior, estado, Date.now(), tarefaEmFoco?.titulo ?? null)
       anterior = estado
-      gravarRelogio(pastaDeDados, estado, Date.now())
+      gravarRelogio(pastaDeDados, estado, Date.now(), tarefaEmFoco)
       if (fechada) sessaoGravando = guardarSessao(fechada, true)
       const trecho = tempos.observar(anteriorDoTempo, estado, Date.now())
       anteriorDoTempo = estado
@@ -139,13 +153,22 @@ export function registrarORelogio(): void {
   })
   relogio.iniciar()
   reiniciarODiaDoRelogio = async () => {
+    // Encerrar o dia com um foco em aberto: guarda o que faltava para perguntar amanhã.
+    const foco = focoEmAberto(relogio.estadoAtual(), Date.now())
+    if (foco && tarefaEmFoco) {
+      gravarPendente(pastaDeDados, {
+        dia: dataComTracos(new Date()),
+        tarefa: { arquivo: tarefaEmFoco.arquivo, titulo: tarefaEmFoco.titulo },
+        foco
+      })
+    }
     relogio.reiniciar()
     await sessaoGravando
     await tempoGravando
   }
   // De 5 em 5 segundos o Orbi marca que está vivo: é daí que o foco recomeça se o app for fechado de repente.
   const batida = setInterval(
-    () => gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now()),
+    () => gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now(), tarefaEmFoco),
     5000
   )
   app.on('before-quit', () => clearInterval(batida))
@@ -157,7 +180,7 @@ export function registrarORelogio(): void {
   app.on('before-quit', () => clearInterval(barra))
   app.on('before-quit', () => {
     relogio.parar()
-    gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now())
+    gravarRelogio(pastaDeDados, relogio.estadoAtual(), Date.now(), tarefaEmFoco)
     // Foco contando ao sair: a sessão acaba agora (sem backup, a gravação é na hora).
     const fechada = sessoes.encerrar(Date.now())
     if (fechada) void guardarSessao(fechada, false)
@@ -173,6 +196,18 @@ export function registrarORelogio(): void {
         ? { arquivo: t.arquivo, titulo: t.titulo }
         : null
   })
+
+  // O foco pendente de um dia anterior (null se não há). Só a pergunta da tela decide o que fazer.
+  ipcMain.handle('pendente-ler', (): Pendente | null =>
+    pendenteParaPerguntar(pastaDeDados, dataComTracos(new Date()))
+  )
+  ipcMain.handle('pendente-continuar', (): EstadoDoRelogio => {
+    const p = pendenteParaPerguntar(pastaDeDados, dataComTracos(new Date()))
+    if (p) relogio.retomarFoco(p.foco)
+    apagarPendente(pastaDeDados)
+    return relogio.estadoAtual()
+  })
+  ipcMain.handle('pendente-descartar', (): void => apagarPendente(pastaDeDados))
 
   ipcMain.handle('relogio-estado', (): EstadoDoRelogio => relogio.estadoAtual())
 

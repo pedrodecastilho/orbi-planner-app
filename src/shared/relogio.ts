@@ -68,3 +68,17 @@ export function progresso(e: EstadoDoRelogio, agora: number): number {
 export function blocoNaoIniciado(e: EstadoDoRelogio): boolean {
   return e.fase === 'bloco' && !e.correndo && e.pausadoPor === null
 }
+
+/** A tarefa que estava em foco quando o foco foi interrompido. */
+export interface TarefaPendente {
+  arquivo: string
+  titulo: string
+}
+
+/** Um foco que ficou em aberto de um dia anterior: a tela pergunta se quer continuar de onde parou. */
+export interface Pendente {
+  /** O dia (AAAA-MM-DD) em que o foco foi interrompido. */
+  dia: string
+  tarefa: TarefaPendente
+  foco: FocoInterrompido
+}

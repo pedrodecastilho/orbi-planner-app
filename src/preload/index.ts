@@ -2,7 +2,7 @@
 // A tela não acessa o disco nem o Windows diretamente; só chama o que está aqui.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AcaoDoRelogio, EstadoDoRelogio } from '../shared/relogio'
+import type { AcaoDoRelogio, EstadoDoRelogio, Pendente } from '../shared/relogio'
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
 import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
@@ -100,6 +100,11 @@ const api = {
   esconderJanela: (): Promise<void> => ipcRenderer.invoke('janela-esconder'),
   /** É a primeira abertura do Orbi no dia? (Responde sim uma vez só.) */
   primeiraAberturaDoDia: (): Promise<boolean> => ipcRenderer.invoke('primeira-abertura-do-dia'),
+  /** O foco que ficou em aberto de um dia anterior, ou null. */
+  lerPendente: (): Promise<Pendente | null> => ipcRenderer.invoke('pendente-ler'),
+  /** Continua o relógio de onde parou (pausado) e apaga o pendente. */
+  continuarPendente: (): Promise<EstadoDoRelogio> => ipcRenderer.invoke('pendente-continuar'),
+  descartarPendente: (): Promise<void> => ipcRenderer.invoke('pendente-descartar'),
   lerCompacto: (): Promise<boolean> => ipcRenderer.invoke('compacto-ler'),
   /** A janela recolhida está na versão mínima (só o anel)? */
   lerMinima: (): Promise<boolean> => ipcRenderer.invoke('minima-ler'),
