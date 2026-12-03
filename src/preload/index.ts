@@ -85,8 +85,12 @@ const api = {
     ipcRenderer.on('tocar-som', ouvinte)
     return () => ipcRenderer.removeListener('tocar-som', ouvinte)
   },
-  mudarStatus: (arquivo: string, status: StatusTarefa): Promise<ResultadoDeStatus> =>
-    ipcRenderer.invoke('mudar-status', arquivo, status),
+  /** `silencioso`: não toca o sino (usado nos itens da rotina). */
+  mudarStatus: (
+    arquivo: string,
+    status: StatusTarefa,
+    silencioso = false
+  ): Promise<ResultadoDeStatus> => ipcRenderer.invoke('mudar-status', arquivo, status, silencioso),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),

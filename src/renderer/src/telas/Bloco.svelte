@@ -23,8 +23,10 @@
     agora: number
     /** Título da tarefa que vem depois do bloco (ou null se não há). */
     depois: string | null
-    /** Volta ao pomodoro direto (concluir a rotina, ou desistir de um bloco que não começou). */
+    /** Desiste de um bloco que não começou e volta ao pomodoro. */
     aoVoltar: () => void
+    /** Conclui a rotina (botão ou último item marcado): volta ao pomodoro e toca o sino, uma vez. */
+    aoConcluirARotina: () => void
     /** Lanche ou almoço em andamento: a tela de foco pergunta "Finalizar ...?". */
     aoFinalizar: () => void
     /** "Iniciar" (antes de começar), "Pausar" e "Retomar" (rotina). */
@@ -32,7 +34,16 @@
     /** Um item da rotina foi marcado ou desmarcado (a tela de foco relê a fila). */
     aoMudarItem: () => void
   }
-  let { relogio, agora, depois, aoVoltar, aoFinalizar, aoPausar, aoMudarItem }: Props = $props()
+  let {
+    relogio,
+    agora,
+    depois,
+    aoVoltar,
+    aoConcluirARotina,
+    aoFinalizar,
+    aoPausar,
+    aoMudarItem
+  }: Props = $props()
 
   const naoIniciado = $derived(blocoNaoIniciado(relogio))
 
@@ -50,14 +61,18 @@
   async function marcar(item: ItemDaRotinaDoDia): Promise<void> {
     if (salvando) return
     salvando = true
+    // Marcar um item é silencioso: o sino toca ao concluir a rotina.
     const resultado = await window.api.mudarStatus(
       item.arquivo,
-      item.concluida ? 'pendente' : 'concluida'
+      item.concluida ? 'pendente' : 'concluida',
+      true
     )
     if (resultado.ok) {
       erro = null
       itens = await window.api.lerRotinaDoDia()
       aoMudarItem()
+      // O último item marcado conclui a rotina sozinho.
+      if (itens.length > 0 && itens.every((i) => i.concluida)) aoConcluirARotina()
     } else {
       erro = resultado.erro
     }
@@ -100,7 +115,9 @@
       <button class="o-button o-button--primary" onclick={aoPausar}>Iniciar</button>
       <button class="o-button o-button--secondary" onclick={aoVoltar}>Voltar ao pomodoro</button>
     {:else if rotina}
-      <button class="o-button o-button--primary" onclick={aoVoltar}>Concluir rotina</button>
+      <button class="o-button o-button--primary" onclick={aoConcluirARotina}>
+        Concluir rotina
+      </button>
       <button class="o-button o-button--secondary" onclick={aoPausar}>
         {relogio.correndo ? 'Pausar' : 'Retomar'}
       </button>

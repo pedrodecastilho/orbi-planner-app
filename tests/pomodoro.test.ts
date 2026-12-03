@@ -494,3 +494,58 @@ describe('motor: pausa longa desligada', () => {
     ).toMatchObject({ pausaLongaLigada: true, lancheMin: 20, almocoMin: 60 })
   })
 })
+
+describe('rotina da manhã: o sino toca só ao concluí-la', () => {
+  function relogioDeTeste(
+    estadoInicial: EstadoDoRelogio,
+    sinos: string[]
+  ): { r: Relogio; agora: { v: number } } {
+    const agora = { v: T0 }
+    const r = new Relogio({
+      estadoInicial,
+      lerConfiguracao: () => config,
+      aoMudar: () => {},
+      aoAcontecer: () => {},
+      aoConcluirARotina: () => sinos.push('sino'),
+      agora: () => agora.v
+    })
+    return { r, agora }
+  }
+
+  it('"concluir-rotina" volta ao pomodoro interrompido e toca o sino uma vez', () => {
+    const sinos: string[] = []
+    const foco = alternar(novoRelogio(config), config, T0)
+    const rotina = alternar(
+      iniciarBloco(foco, config, 'rotina', T0 + 5 * MIN),
+      config,
+      T0 + 5 * MIN
+    )
+    const { r } = relogioDeTeste(rotina, sinos)
+    r.agir('concluir-rotina')
+    expect(r.estadoAtual()).toMatchObject({ fase: 'foco', correndo: false, restanteMs: 20 * MIN })
+    expect(sinos).toEqual(['sino'])
+    // Um segundo pedido (já fora do bloco) não toca de novo.
+    r.agir('concluir-rotina')
+    expect(sinos).toEqual(['sino'])
+  })
+
+  it('fora da rotina o pedido não faz nada e não toca', () => {
+    const sinos: string[] = []
+    const lanche = alternar(iniciarBloco(novoRelogio(config), config, 'lanche', T0), config, T0)
+    const { r } = relogioDeTeste(lanche, sinos)
+    r.agir('concluir-rotina')
+    expect(r.estadoAtual().bloco).toBe('lanche')
+    const { r: parado } = relogioDeTeste(novoRelogio(config), sinos)
+    parado.agir('concluir-rotina')
+    expect(sinos).toEqual([])
+  })
+
+  it('"voltar" (menu ou "Voltar ao pomodoro") não toca o sino', () => {
+    const sinos: string[] = []
+    const rotina = alternar(iniciarBloco(novoRelogio(config), config, 'rotina', T0), config, T0)
+    const { r } = relogioDeTeste(rotina, sinos)
+    r.agir('voltar')
+    expect(r.estadoAtual().fase).toBe('parado')
+    expect(sinos).toEqual([])
+  })
+})

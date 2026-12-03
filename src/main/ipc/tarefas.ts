@@ -30,7 +30,11 @@ import { tocarSomDoOrbi } from './som'
 
 const STATUS_VALIDOS: StatusTarefa[] = ['pendente', 'fazendo', 'concluida']
 
-async function mudarStatus(arquivo: unknown, status: unknown): Promise<ResultadoDeStatus> {
+async function mudarStatus(
+  arquivo: unknown,
+  status: unknown,
+  silencioso = false
+): Promise<ResultadoDeStatus> {
   if (typeof arquivo !== 'string' || !STATUS_VALIDOS.includes(status as StatusTarefa)) {
     return { ok: false, erro: 'Pedido inválido.' }
   }
@@ -38,7 +42,13 @@ async function mudarStatus(arquivo: unknown, status: unknown): Promise<Resultado
   if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
   await executarBackup(false)
   const resultado = mudarStatusDaTarefa(cofre, arquivo, status as StatusTarefa)
-  if (resultado.ok && status === 'concluida' && lerConfiguracoes(cofre).somConcluir) {
+  // `silencioso`: os itens da rotina não tocam o sino ao serem marcados (ele toca ao concluir a rotina).
+  if (
+    !silencioso &&
+    resultado.ok &&
+    status === 'concluida' &&
+    lerConfiguracoes(cofre).somConcluir
+  ) {
     void tocarSomDoOrbi('concluir-tarefa')
   }
   return resultado
@@ -129,9 +139,11 @@ export function registrarAsTarefas(): void {
   })
 
   // Concluir e Desfazer mudam só o campo `status` da nota. Antes de gravar, garante o backup do dia.
-  ipcMain.handle('mudar-status', async (_evento, arquivo: unknown, status: unknown) => {
-    return mudarStatus(arquivo, status)
-  })
+  ipcMain.handle(
+    'mudar-status',
+    async (_evento, arquivo: unknown, status: unknown, silencioso: unknown) =>
+      mudarStatus(arquivo, status, silencioso === true)
+  )
 
   // Editar: título (renomeia a nota), prioridade e prazo. Antes de gravar, garante o backup do dia.
   ipcMain.handle('editar-tarefa', async (_evento, pedido: unknown): Promise<ResultadoDaEdicao> => {

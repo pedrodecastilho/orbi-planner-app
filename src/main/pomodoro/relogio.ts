@@ -32,6 +32,8 @@ export interface OpcoesDoRelogio {
   aoDormir?: () => void
   /** Os lembretes recorrentes vencidos que devem aparecer na pausa que está começando. */
   lembretesDaPausa?: () => LembreteDaPausa[]
+  /** A rotina da manhã foi concluída (botão ou último item marcado): é aqui que toca o sino. */
+  aoConcluirARotina?: () => void
   /** O estado com que o relógio começa (o que sobrou da última vez), em vez de parado. */
   estadoInicial?: EstadoDoRelogio | null
   /** O relógio do computador (ms desde 1970). Nos testes, um falso. */
@@ -134,7 +136,12 @@ export class Relogio {
   agir(acao: AcaoDoRelogio): void {
     const agora = this.agora()
     const config = this.configuracao(agora)
-    if (acao === 'zerar') this.mudar(zerar(this.estado, config))
+    if (acao === 'concluir-rotina') {
+      // Só vale dentro do bloco da rotina; o sino toca uma vez, não importa quantos pedidos cheguem.
+      if (this.estado.fase !== 'bloco' || this.estado.bloco !== 'rotina') return
+      this.mudar(voltarAoFoco(this.estado, config, agora))
+      this.opcoes.aoConcluirARotina?.()
+    } else if (acao === 'zerar') this.mudar(zerar(this.estado, config))
     else if (acao === 'rotina' || acao === 'lanche' || acao === 'almoco')
       this.mudar(iniciarBloco(this.estado, config, acao, agora))
     else
