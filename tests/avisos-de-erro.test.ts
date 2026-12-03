@@ -57,6 +57,9 @@ describe('backup falhou no resumo', () => {
     adiadas: 0,
     pomodoros: 0,
     focoMinutos: 0,
+    pausaMinutos: 0,
+    lancheMinutos: 0,
+    almocoMinutos: 0,
     tempoPorTarefa: [],
     lembretes: {}
   }

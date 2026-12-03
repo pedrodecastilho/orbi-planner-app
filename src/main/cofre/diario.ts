@@ -18,9 +18,11 @@ import {
   descreverFoco,
   frasesDoResumo,
   frasesDosLembretes,
+  frasesDosTempos,
   type ResumoDoDia
 } from '../../shared/resumo'
 import type { SessaoDeFoco } from '../pomodoro/sessoes'
+import type { TipoDeTempo, TrechoDeTempo } from '../pomodoro/tempos'
 import { comMaisUmaSessao } from './sessoes'
 
 export const PASTA_DO_DIARIO = 'Diario'
@@ -91,9 +93,42 @@ export function comMaisUmPomodoro(texto: string | null, dia: string, minutos: nu
   ]).texto
 }
 
+/** Os campos do frontmatter onde o diário soma os minutos de pausa, lanche e almoço. */
+const CAMPO_DO_TEMPO: Record<TipoDeTempo, string> = {
+  pausa: 'pausa_minutos',
+  lanche: 'lanche_minutos',
+  almoco: 'almoco_minutos'
+}
+
+/** Os minutos de pausa, lanche e almoço que o diário já tem. */
+export function lerTemposDoDiario(texto: string): {
+  pausaMinutos: number
+  lancheMinutos: number
+  almocoMinutos: number
+} {
+  return {
+    pausaMinutos: lerNumero(texto, CAMPO_DO_TEMPO.pausa),
+    lancheMinutos: lerNumero(texto, CAMPO_DO_TEMPO.lanche),
+    almocoMinutos: lerNumero(texto, CAMPO_DO_TEMPO.almoco)
+  }
+}
+
+/** O texto do diário com mais `minutos` de pausa, lanche ou almoço. Não mexe em disco. */
+export function comMaisTempo(
+  texto: string | null,
+  dia: string,
+  tipo: TipoDeTempo,
+  minutos: number
+): string {
+  const base = texto ?? diarioNovo(dia)
+  const campo = CAMPO_DO_TEMPO[tipo]
+  return definirCamposNoTexto(base, [[campo, String(lerNumero(base, campo) + minutos)]]).texto
+}
+
 /** O bloco que o Orbi escreve no corpo do diário ao encerrar o dia. */
 export function blocoDoResumo(resumo: ResumoDoDia): string {
   const linhas = [COMECO_DO_RESUMO, '## Resumo do dia', '', frasesDoResumo(resumo)]
+  linhas.push('', `${frasesDosTempos(resumo)}.`)
   const lembretes = frasesDosLembretes(resumo.lembretes)
   if (lembretes !== '') linhas.push('', `Lembretes feitos — ${lembretes}.`)
   if (resumo.backupFalhou) linhas.push('', 'Backup: falhou hoje e não foi refeito.')
@@ -184,6 +219,16 @@ export function registrarPomodoroNoDiario(
 ): boolean {
   const dia = dataComTracos(agora)
   return atualizarDiario(pastaDoCofre, dia, (atual) => comMaisUmPomodoro(atual, dia, minutos))
+}
+
+/** Soma um trecho de pausa, lanche ou almoço (em minutos, arredondados) ao diário do dia em que acabou. */
+export function registrarTempoNoDiario(pastaDoCofre: string, trecho: TrechoDeTempo): boolean {
+  const minutos = Math.round((trecho.fimMs - trecho.inicioMs) / 60_000)
+  if (minutos <= 0) return true
+  const dia = dataComTracos(new Date(trecho.fimMs))
+  return atualizarDiario(pastaDoCofre, dia, (atual) =>
+    comMaisTempo(atual, dia, trecho.tipo, minutos)
+  )
 }
 
 /** Acrescenta uma sessão de foco ao diário do dia em que ela acabou. Devolve se gravou. */

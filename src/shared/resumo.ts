@@ -23,6 +23,10 @@ export interface ResumoDoDia {
   adiadas: number
   pomodoros: number
   focoMinutos: number
+  /** Tempo de pausa, lanche e almoço do dia (o que o relógio contou de verdade; a rotina fica de fora). */
+  pausaMinutos: number
+  lancheMinutos: number
+  almocoMinutos: number
   /** O foco por tarefa, da que levou mais tempo para a que levou menos (vazio se não há sessões). */
   tempoPorTarefa: TempoPorTarefa[]
   /** Quantas vezes cada lembrete foi marcado como Feito no dia. */
@@ -58,6 +62,16 @@ export function frasesDoResumo(r: ResumoDoDia): string {
       : '0 pomodoros'
   ]
   return `${partes.join(', ')}.`
+}
+
+/** "Foco 2 h 55 min · Pausa 35 min · Lanche 15 min · Almoço 1 h". */
+export function frasesDosTempos(r: ResumoDoDia): string {
+  return [
+    `Foco ${descreverFoco(r.focoMinutos)}`,
+    `Pausa ${descreverFoco(r.pausaMinutos)}`,
+    `Lanche ${descreverFoco(r.lancheMinutos)}`,
+    `Almoço ${descreverFoco(r.almocoMinutos)}`
+  ].join(' · ')
 }
 
 /** "Água: 5, Almoço: 1" (vazio se não houve lembretes feitos). */

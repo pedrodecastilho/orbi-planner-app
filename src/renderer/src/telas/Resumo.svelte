@@ -51,6 +51,28 @@
     <p class="o-context">{gravadoEm ? 'Dia encerrado' : 'Fim do dia'}</p>
     {#if resumo}
       <h1 class="o-title">{frasesDoResumo(resumo)}</h1>
+      <ul class="lista" aria-label="Tempos do dia">
+        <li>
+          <span class="nome">Foco</span><span class="hora">
+            {descreverFoco(resumo.focoMinutos)}
+          </span>
+        </li>
+        <li>
+          <span class="nome">Pausa</span><span class="hora">
+            {descreverFoco(resumo.pausaMinutos)}
+          </span>
+        </li>
+        <li>
+          <span class="nome">Lanche</span><span class="hora">
+            {descreverFoco(resumo.lancheMinutos)}
+          </span>
+        </li>
+        <li>
+          <span class="nome">Almoço</span><span class="hora">
+            {descreverFoco(resumo.almocoMinutos)}
+          </span>
+        </li>
+      </ul>
       {#if lembretes !== ''}
         <p class="o-body">Lembretes feitos: {lembretes}.</p>
       {/if}

@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 import type { ResumoDoDia, TarefaConcluida } from '../../shared/resumo'
 import { caminhoCompleto } from './caminhos'
 import { dataComTracos } from './datas'
-import { caminhoDoDiario, lerFocoDoDiario, lerLembretesFeitos } from './diario'
+import { caminhoDoDiario, lerFocoDoDiario, lerLembretesFeitos, lerTemposDoDiario } from './diario'
 import { lerSessoes, tempoPorTarefa } from './sessoes'
 import { separarFrontmatter, lerTarefas } from './tarefas'
 
@@ -79,12 +79,14 @@ export function calcularResumo(pastaDoCofre: string, dia: string): ResumoDoDia {
     diario = ''
   }
   const { pomodoros, focoMinutos } = lerFocoDoDiario(diario)
+  const tempos = lerTemposDoDiario(diario)
   return {
     dia,
     concluidas,
     adiadas,
     pomodoros,
     focoMinutos,
+    ...tempos,
     tempoPorTarefa: tempoPorTarefa(lerSessoes(diario)),
     lembretes: lerLembretesFeitos(diario)
   }
