@@ -4,7 +4,7 @@
 //   - 09:15 a 09:40 · Relatório de faturamento · 25 min
 // O que você escrever fora do bloco fica como está.
 
-import type { TempoPorTarefa } from '../../shared/resumo'
+import type { TempoPorProjeto, TempoPorTarefa } from '../../shared/resumo'
 import type { SessaoDeFoco } from '../pomodoro/sessoes'
 
 export const COMECO_DAS_SESSOES = '<!-- orbi:sessoes -->'
@@ -69,5 +69,32 @@ export function tempoPorTarefa(sessoes: SessaoLida[]): TempoPorTarefa[] {
   }
   return [...mapa.values()].sort(
     (a, b) => b.minutos - a.minutos || a.titulo.localeCompare(b.titulo, 'pt-BR')
+  )
+}
+
+/**
+ * Soma por projeto. `projetoDoTitulo` diz o projeto de cada título de tarefa; título que não está lá
+ * (tarefa renomeada ou apagada depois) e tarefa sem projeto contam como "sem projeto". Se nenhuma sessão
+ * é de um projeto, devolve vazio (o resumo não mostra a seção).
+ */
+export function tempoPorProjeto(
+  sessoes: SessaoLida[],
+  projetoDoTitulo: Map<string, string>
+): TempoPorProjeto[] {
+  const mapa = new Map<string | null, TempoPorProjeto>()
+  for (const s of sessoes) {
+    const projeto = projetoDoTitulo.get(s.titulo) ?? null
+    const atual = mapa.get(projeto) ?? { projeto, minutos: 0, sessoes: 0 }
+    atual.minutos += s.minutos
+    atual.sessoes += 1
+    mapa.set(projeto, atual)
+  }
+  const lista = [...mapa.values()]
+  if (lista.every((p) => p.projeto === null)) return []
+  return lista.sort(
+    (a, b) =>
+      Number(a.projeto === null) - Number(b.projeto === null) ||
+      b.minutos - a.minutos ||
+      (a.projeto ?? '').localeCompare(b.projeto ?? '', 'pt-BR')
   )
 }

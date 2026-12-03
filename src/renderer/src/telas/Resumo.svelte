@@ -103,6 +103,18 @@
           {/each}
         </ul>
       {/if}
+      {#if resumo.tempoPorProjeto.length > 0}
+        <p class="o-context">Tempo por projeto</p>
+        <ul class="lista" aria-label="Tempo por projeto">
+          {#each resumo.tempoPorProjeto as p (p.projeto ?? '')}
+            <li>
+              <span class="nome">{p.projeto ?? 'Sem projeto'}</span><span class="hora">
+                {descreverFoco(p.minutos)}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if resumo.concluidas.length > 0}
         <ul class="lista">
           {#each resumo.concluidas as t (t.arquivo)}

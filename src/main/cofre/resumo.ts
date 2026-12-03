@@ -10,7 +10,7 @@ import type { ResumoDoDia, TarefaConcluida } from '../../shared/resumo'
 import { caminhoCompleto } from './caminhos'
 import { dataComTracos } from './datas'
 import { caminhoDoDiario, lerFocoDoDiario, lerLembretesFeitos, lerTemposDoDiario } from './diario'
-import { lerSessoes, tempoPorTarefa } from './sessoes'
+import { lerSessoes, tempoPorProjeto, tempoPorTarefa } from './sessoes'
 import { separarFrontmatter, lerTarefas } from './tarefas'
 
 /** Lê `concluida_em` (AAAA-MM-DDTHH:MM) do texto de uma nota; null se não tem ou está estranho. */
@@ -79,6 +79,13 @@ export function calcularResumo(pastaDoCofre: string, dia: string): ResumoDoDia {
     diario = ''
   }
   const { pomodoros, focoMinutos } = lerFocoDoDiario(diario)
+  const sessoes = lerSessoes(diario)
+  // O diário guarda só o título da tarefa: o projeto vem da tarefa como está hoje no cofre.
+  const projetoDoTitulo = new Map<string, string>()
+  for (const t of tarefas) {
+    if (t.projeto !== null && !projetoDoTitulo.has(t.titulo))
+      projetoDoTitulo.set(t.titulo, t.projeto)
+  }
   const tempos = lerTemposDoDiario(diario)
   return {
     dia,
@@ -87,7 +94,8 @@ export function calcularResumo(pastaDoCofre: string, dia: string): ResumoDoDia {
     pomodoros,
     focoMinutos,
     ...tempos,
-    tempoPorTarefa: tempoPorTarefa(lerSessoes(diario)),
+    tempoPorTarefa: tempoPorTarefa(sessoes),
+    tempoPorProjeto: tempoPorProjeto(sessoes, projetoDoTitulo),
     lembretes: lerLembretesFeitos(diario)
   }
 }

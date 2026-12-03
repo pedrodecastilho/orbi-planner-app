@@ -154,6 +154,19 @@ export function blocoDoResumo(resumo: ResumoDoDia): string {
       )
     }
   }
+  if (resumo.tempoPorProjeto.length > 0) {
+    linhas.push(
+      '',
+      '### Tempo por projeto',
+      '',
+      '| Projeto | Foco | Sessões |',
+      '| --- | --- | --- |'
+    )
+    for (const p of resumo.tempoPorProjeto) {
+      const nome = p.projeto === null ? 'Sem projeto' : p.projeto.replace(/\|/g, '\\|')
+      linhas.push(`| ${nome} | ${descreverFoco(p.minutos)} | ${p.sessoes} |`)
+    }
+  }
   linhas.push(FIM_DO_RESUMO)
   return linhas.join('\n')
 }

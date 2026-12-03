@@ -15,6 +15,13 @@ export interface TempoPorTarefa {
   sessoes: number
 }
 
+/** O foco de um projeto no dia (as sessões das tarefas dele). `projeto` é null para o que não tem projeto. */
+export interface TempoPorProjeto {
+  projeto: string | null
+  minutos: number
+  sessoes: number
+}
+
 export interface ResumoDoDia {
   /** AAAA-MM-DD */
   dia: string
@@ -29,6 +36,8 @@ export interface ResumoDoDia {
   almocoMinutos: number
   /** O foco por tarefa, da que levou mais tempo para a que levou menos (vazio se não há sessões). */
   tempoPorTarefa: TempoPorTarefa[]
+  /** O foco por projeto, do que levou mais tempo ao que levou menos, "sem projeto" por último. Vazio se nenhuma sessão do dia é de um projeto. */
+  tempoPorProjeto: TempoPorProjeto[]
   /** Quantas vezes cada lembrete foi marcado como Feito no dia. */
   lembretes: Record<string, number>
   /** O backup de hoje falhou (e ainda não deu certo). Entra no resumo como fato. */
