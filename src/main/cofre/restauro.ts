@@ -11,7 +11,7 @@ import { caminhoCompleto, ehDeRotina, nomeDeNotaValido, pastaDasNotas } from './
 import { cofreEstaPronto } from './estrutura'
 import { dataValida } from './edicao'
 
-const STATUS = ['pendente', 'fazendo', 'concluida']
+const STATUS = ['pendente', 'fazendo', 'concluida', 'bloqueada', 'aguardando']
 const PRIORIDADES = ['alta', 'media', 'baixa']
 
 function textoOuNull(valor: unknown): boolean {

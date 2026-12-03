@@ -11,6 +11,7 @@ import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resum
 import type {
   EstadoInicial,
   FilaDeFoco,
+  Kanban,
   PedidoDeCaptura,
   ItemDaRotinaDoDia,
   PedidoDeEdicao,
@@ -96,6 +97,9 @@ const api = {
   ): Promise<ResultadoDeStatus> => ipcRenderer.invoke('mudar-status', arquivo, status, silencioso),
   /** Os projetos ativos (notas de Orbi/Projetos/), para o campo Projeto. */
   listarProjetos: (): Promise<Projeto[]> => ipcRenderer.invoke('listar-projetos'),
+  /** A janela do Kanban: abrir e ler as colunas. */
+  abrirKanban: (): Promise<void> => ipcRenderer.invoke('abrir-kanban'),
+  lerKanban: (): Promise<Kanban> => ipcRenderer.invoke('ler-kanban'),
   /** A tela de Projetos: todos os projetos, com as tarefas de cada um. */
   projetosComTarefas: (): Promise<ProjetoComTarefas[]> =>
     ipcRenderer.invoke('projetos-com-tarefas'),

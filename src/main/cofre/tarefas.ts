@@ -2,7 +2,7 @@
 //
 //   ---
 //   id: t-20261117-001
-//   status: fazendo          (pendente | fazendo | concluida)
+//   status: fazendo          (pendente | fazendo | concluida | bloqueada | aguardando)
 //   prioridade: alta         (alta | media | baixa)
 //   prazo: 2026-11-18
 //   projeto: "[[AMS Cliente X]]"
@@ -45,6 +45,8 @@ export function lerStatus(valor: unknown): StatusTarefa {
   const s = simplificar(valor)
   if (['concluida', 'concluido', 'feita', 'feito', 'done'].includes(s)) return 'concluida'
   if (['fazendo', 'em andamento', 'andamento'].includes(s)) return 'fazendo'
+  if (['bloqueada', 'bloqueado'].includes(s)) return 'bloqueada'
+  if (['aguardando', 'em espera'].includes(s)) return 'aguardando'
   return 'pendente'
 }
 
@@ -129,6 +131,9 @@ function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
   }
 }
 
+/** Status que não entram na fila de foco. */
+const FORA_DA_FILA: StatusTarefa[] = ['concluida', 'bloqueada', 'aguardando']
+
 const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 }
 
 /**
@@ -138,7 +143,7 @@ const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baix
  */
 export function ordenarFila(tarefas: Tarefa[]): Tarefa[] {
   return tarefas
-    .filter((t) => t.status !== 'concluida')
+    .filter((t) => !FORA_DA_FILA.includes(t.status))
     .sort((a, b) => {
       // A rotina do dia vem na frente, na ordem do Rotina.md.
       if ((a.rotina !== null) !== (b.rotina !== null)) return a.rotina !== null ? -1 : 1
@@ -295,7 +300,7 @@ export function montarFilaDeFoco(
   const tarefas = lidas.filter((t) => !t.rotina || t.rotina.data === hoje)
   // Tarefa "deixada para amanhã" fica fora da fila até a data chegar.
   const adiadas = tarefas.filter(
-    (t) => t.status !== 'concluida' && t.adiadaAte !== null && t.adiadaAte > hoje
+    (t) => !FORA_DA_FILA.includes(t.status) && t.adiadaAte !== null && t.adiadaAte > hoje
   )
   const visiveis = tarefas.filter((t) => !adiadas.includes(t))
   const fila = aplicarPuladas(ordenarFila(visiveis), puladas)

@@ -14,6 +14,7 @@ import { registrarOsLembretesFixos } from './lembretes'
 import { registrarORelogio } from './relogio'
 import { registrarOResumo } from './resumo'
 import { registrarAReuniao } from './reuniao'
+import { registrarOKanban } from './kanban'
 import { registrarAsTarefas } from './tarefas'
 
 export function registrarPedidos(): void {
@@ -27,6 +28,7 @@ export function registrarPedidos(): void {
   registrarOsLembretesFixos()
   registrarOCofre()
   registrarAsTarefas()
+  registrarOKanban()
   registrarOBackup()
   registrarAsConfiguracoes()
   registrarAReuniao()

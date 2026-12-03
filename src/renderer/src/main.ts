@@ -9,10 +9,12 @@ import './styles/global.css'
 
 import { iniciarTema } from './tema'
 import App from './App.svelte'
+import Kanban from './telas/Kanban.svelte'
 
 iniciarTema()
 
-const app = mount(App, {
+// A janela do Kanban abre esta mesma página com `#kanban`.
+const app = mount(location.hash === '#kanban' ? Kanban : App, {
   target: document.getElementById('app')!
 })
 
