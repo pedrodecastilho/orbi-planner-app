@@ -12,7 +12,8 @@ import {
   progresso,
   restanteAgora,
   type Bloco,
-  type EstadoDoRelogio
+  type EstadoDoRelogio,
+  type FocoInterrompido
 } from '../../shared/relogio'
 
 export { blocoNaoIniciado, progresso, restanteAgora }
@@ -167,6 +168,32 @@ export function iniciarBloco(
             minutosDaFase: e.minutosDaFase
           }
         : null
+  }
+}
+
+/**
+ * Continuar um foco que ficou pendente de outro dia: o relógio (parado) vira o foco pausado, com o
+ * tempo que faltava. Em qualquer outra fase não faz nada (você já começou outra coisa).
+ */
+export function retomarFocoGuardado(
+  e: EstadoDoRelogio,
+  config: ConfiguracaoDoPomodoro,
+  foco: FocoInterrompido
+): EstadoDoRelogio {
+  if (e.fase !== 'parado') return e
+  return {
+    fase: 'foco',
+    ciclo: foco.ciclo,
+    voltas: config.voltasAtePausaLonga,
+    correndo: false,
+    fimEm: null,
+    restanteMs: foco.restanteMs,
+    duracaoMs: foco.duracaoMs,
+    minutosDaFase: foco.minutosDaFase,
+    pausadoPor: 'voce',
+    lembretes: [],
+    bloco: null,
+    interrompido: null
   }
 }
 

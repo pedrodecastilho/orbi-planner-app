@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
+  import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import Confirmar from './Confirmar.svelte'
   import {
     descreverFoco,
     frasesDoResumo,
@@ -23,7 +25,17 @@
   // Preenchido depois de encerrar: o arquivo do Diário.
   let gravadoEm = $state<string | null>(null)
 
+  // Encerrar o dia com um pomodoro contando pergunta antes se pode interromper o foco.
+  let relogio = $state<EstadoDoRelogio | null>(null)
+  let perguntando = $state(false)
+
+  function pedirOEncerramento(): void {
+    if (relogio?.fase === 'foco' && relogio.correndo) perguntando = true
+    else void encerrar()
+  }
+
   onMount(() => {
+    void window.api.lerRelogio().then((e) => (relogio = e))
     void window.api.resumoDoDia().then((r) => {
       if (r.ok) resumo = r.resumo
       else erro = r.erro
@@ -111,7 +123,11 @@
 
   <div class="botoes">
     {#if !gravadoEm}
-      <button class="o-button o-button--primary" onclick={encerrar} disabled={ocupado || !resumo}>
+      <button
+        class="o-button o-button--primary"
+        onclick={pedirOEncerramento}
+        disabled={ocupado || !resumo}
+      >
         Encerrar o dia
       </button>
     {/if}
@@ -126,6 +142,20 @@
     </button>
   </div>
 </main>
+
+{#if perguntando}
+  <Confirmar
+    pergunta="Interromper o foco?"
+    detalhe="O tempo que falta fica guardado: amanhã o Orbi pergunta se você quer continuar de onde parou."
+    rotuloDeConfirmar="Interromper e encerrar"
+    rotuloDeCancelar="Voltar"
+    aoConfirmar={() => {
+      perguntando = false
+      void encerrar()
+    }}
+    aoCancelar={() => (perguntando = false)}
+  />
+{/if}
 
 <style>
   .tela {

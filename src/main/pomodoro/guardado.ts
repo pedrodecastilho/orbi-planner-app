@@ -17,6 +17,8 @@ export interface RelogioGuardado {
   estado: EstadoDoRelogio
   /** Quando o Orbi gravou isto pela última vez (ms desde 1970). */
   vistoEm: number
+  /** A tarefa que estava em foco nessa hora (para perguntar no dia seguinte se continua). */
+  tarefa?: { arquivo: string; titulo: string } | null
 }
 
 const FASES: Fase[] = ['parado', 'foco', 'pausa', 'pausa-longa', 'espera-volta', 'bloco']
@@ -46,6 +48,7 @@ export function lerRelogioGuardado(pastaDeDados: string): RelogioGuardado | null
     const lido = JSON.parse(readFileSync(arquivo, 'utf8')) as {
       estado?: Partial<EstadoDoRelogio>
       vistoEm?: unknown
+      tarefa?: { arquivo?: unknown; titulo?: unknown } | null
     } | null
     const e = lido?.estado
     if (!e || !numero(lido?.vistoEm)) return null
@@ -72,7 +75,10 @@ export function lerRelogioGuardado(pastaDeDados: string): RelogioGuardado | null
         bloco: e.fase === 'bloco' ? (e.bloco ?? null) : null,
         ...(e.fase === 'bloco' ? { interrompido: lerInterrompido(e.interrompido) } : {})
       },
-      vistoEm: lido.vistoEm as number
+      vistoEm: lido.vistoEm as number,
+      ...(typeof lido.tarefa?.arquivo === 'string' && typeof lido.tarefa.titulo === 'string'
+        ? { tarefa: { arquivo: lido.tarefa.arquivo, titulo: lido.tarefa.titulo } }
+        : {})
     }
   } catch {
     return null
@@ -80,12 +86,17 @@ export function lerRelogioGuardado(pastaDeDados: string): RelogioGuardado | null
 }
 
 /** Grava o estado (por um arquivo temporário, para um corte de energia não deixar o arquivo pela metade). */
-export function gravarRelogio(pastaDeDados: string, estado: EstadoDoRelogio, agora: number): void {
+export function gravarRelogio(
+  pastaDeDados: string,
+  estado: EstadoDoRelogio,
+  agora: number,
+  tarefa: { arquivo: string; titulo: string } | null = null
+): void {
   try {
     mkdirSync(pastaDeDados, { recursive: true })
     const arquivo = join(pastaDeDados, 'relogio.json')
     const temporario = `${arquivo}.tmp`
-    writeFileSync(temporario, JSON.stringify({ estado, vistoEm: agora }), 'utf8')
+    writeFileSync(temporario, JSON.stringify({ estado, vistoEm: agora, tarefa }), 'utf8')
     renameSync(temporario, arquivo)
   } catch {
     // não conseguir guardar o relógio não atrapalha nada; ele só não sobrevive ao reinício

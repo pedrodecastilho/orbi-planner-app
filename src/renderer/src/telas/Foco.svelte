@@ -16,7 +16,7 @@
   import Compacta from './Compacta.svelte'
   import Confirmar from './Confirmar.svelte'
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
-  import type { EstadoDoRelogio } from '../../../shared/relogio'
+  import type { EstadoDoRelogio, Pendente } from '../../../shared/relogio'
   import type { AvisoDoFimDoDia } from '../../../shared/resumo'
   import type { Configuracoes as DadosDaConfiguracao } from '../../../shared/configuracoes'
   import type { Bloco as NomeDoBloco } from '../../../shared/relogio'
@@ -166,6 +166,8 @@
     rotuloDeConfirmar: string
     rotuloDeCancelar: string
     aoConfirmar: () => void
+    /** O que fazer se cancelar (inclusive com Esc ou clicando fora). */
+    aoCancelar?: () => void
   }
   let perguntando = $state<Pergunta | null>(null)
 
@@ -551,9 +553,64 @@
       relogio = await window.api.agirNoRelogio('rotina')
   }
 
+  // ---- Tarefa que ficou em andamento de um dia anterior ----
+  // Depois da rotina da manhã, o Orbi avisa e pergunta se quer continuar o relógio de onde parou.
+  // Nunca restaura sozinho.
+  let pendente = $state<Pendente | null>(null)
+  let abertura = $state<'carregando' | 'pronta'>('carregando')
+  let perguntouDoPendente = false
+
+  async function prepararOPendente(): Promise<void> {
+    await abrirNaRotinaDaManha()
+    pendente = await window.api.lerPendente()
+    abertura = 'pronta'
+  }
+
+  async function perguntarDoPendente(p: Pendente): Promise<void> {
+    perguntouDoPendente = true
+    await atualizarFila()
+    const ordem = fila?.ordem ?? []
+    if (!ordem.includes(p.tarefa.arquivo)) {
+      // Concluída, apagada ou adiada fora do Orbi: não há o que continuar.
+      pendente = null
+      void window.api.descartarPendente()
+      mostrarAviso(
+        { texto: `A tarefa "${p.tarefa.titulo}" ficou pendente, mas já não está na fila.` },
+        10
+      )
+      return
+    }
+    const descartar = (): void => {
+      pendente = null
+      void window.api.descartarPendente()
+    }
+    perguntando = {
+      pergunta: 'Tarefa pendente de ontem',
+      detalhe: `"${p.tarefa.titulo}" ficou em andamento, com ${formatarTempo(p.foco.restanteMs)} no relógio. Quer continuar de onde parou?`,
+      rotuloDeConfirmar: 'Continuar',
+      rotuloDeCancelar: 'Agora não',
+      aoConfirmar: async () => {
+        perguntando = null
+        pendente = null
+        // A tarefa vai para a frente da fila (as outras ficam depois dela) e o relógio volta pausado.
+        puladas = (fila?.ordem ?? []).filter((arquivo) => arquivo !== p.tarefa.arquivo)
+        await atualizarFila()
+        relogio = await window.api.continuarPendente()
+      },
+      aoCancelar: descartar
+    }
+  }
+
+  // Pergunta quando a abertura terminou e o relógio não está mais na rotina (nem em outro bloco).
+  $effect(() => {
+    if (!pendente || abertura !== 'pronta' || perguntouDoPendente) return
+    if (!relogio || estaNoBloco(relogio) || popupAberto || !fila?.cofreAcessivel) return
+    void perguntarDoPendente(pendente)
+  })
+
   onMount(() => {
     void atualizarFila()
-    void abrirNaRotinaDaManha()
+    void prepararOPendente()
     conferirAConfiguracao()
     void window.api.backupDoDia().then(aplicar)
     void window.api.lerRelogio().then((e) => {
@@ -721,7 +778,10 @@
       rotuloDeConfirmar={p.rotuloDeConfirmar}
       rotuloDeCancelar={p.rotuloDeCancelar}
       aoConfirmar={p.aoConfirmar}
-      aoCancelar={() => (perguntando = null)}
+      aoCancelar={() => {
+        perguntando = null
+        p.aoCancelar?.()
+      }}
     />
   {/if}
 
