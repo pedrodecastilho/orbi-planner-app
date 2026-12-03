@@ -15,9 +15,11 @@ import type {
   ItemDaRotinaDoDia,
   PedidoDeEdicao,
   Projeto,
+  ProjetoComTarefas,
   ResultadoDaEdicao,
   ResultadoDoAdiamento,
   ResultadoSimples,
+  StatusDoProjeto,
   ResultadoDaCaptura,
   ResultadoDaPreparacao,
   ResultadoDeStatus,
@@ -94,6 +96,15 @@ const api = {
   ): Promise<ResultadoDeStatus> => ipcRenderer.invoke('mudar-status', arquivo, status, silencioso),
   /** Os projetos ativos (notas de Orbi/Projetos/), para o campo Projeto. */
   listarProjetos: (): Promise<Projeto[]> => ipcRenderer.invoke('listar-projetos'),
+  /** A tela de Projetos: todos os projetos, com as tarefas de cada um. */
+  projetosComTarefas: (): Promise<ProjetoComTarefas[]> =>
+    ipcRenderer.invoke('projetos-com-tarefas'),
+  criarProjeto: (nome: string): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('criar-projeto', nome),
+  renomearProjeto: (antigo: string, novo: string): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('renomear-projeto', antigo, novo),
+  mudarStatusDoProjeto: (nome: string, status: StatusDoProjeto): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('status-do-projeto', nome, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
