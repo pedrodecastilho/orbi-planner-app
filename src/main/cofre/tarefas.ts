@@ -17,13 +17,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type {
-  FilaDeFoco,
-  ItemDaRotinaDoDia,
-  Mudanca,
-  Prioridade,
-  StatusTarefa,
-  Tarefa
+import {
+  estimativaValida,
+  type FilaDeFoco,
+  type ItemDaRotinaDoDia,
+  type Mudanca,
+  type Prioridade,
+  type StatusTarefa,
+  type Tarefa
 } from '../../shared/tipos'
 import { dataComTracos } from './datas'
 import { PASTA_DE_TAREFAS, arquivoNaPasta, nomeSimples, pastaDasNotas } from './caminhos'
@@ -98,6 +99,7 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
     }
   }
   const pomodoros = Number(campos['pomodoros'])
+  const estimativa = Number(campos['estimativa'])
   return {
     tarefa: {
       id: typeof campos['id'] === 'string' && campos['id'] !== '' ? campos['id'] : null,
@@ -108,6 +110,7 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
       prazo: lerPrazo(campos['prazo']),
       projeto: lerProjeto(campos['projeto']),
       pomodoros: Number.isInteger(pomodoros) && pomodoros > 0 ? pomodoros : 0,
+      estimativa: estimativaValida(estimativa) ? estimativa : null,
       adiadaAte: lerPrazo(campos['adiada_ate']),
       rotina: lerRotinaDaNota(campos)
     }
@@ -223,6 +226,7 @@ export function descobrirMudanca(todas: Tarefa[], antes: Tarefa): Mudanca | null
     agora.status !== antes.status ||
     agora.prioridade !== antes.prioridade ||
     agora.prazo !== antes.prazo ||
+    agora.estimativa !== antes.estimativa ||
     agora.adiadaAte !== antes.adiadaAte
   return mudou ? { tipo: 'alterada', tarefa: agora } : null
 }

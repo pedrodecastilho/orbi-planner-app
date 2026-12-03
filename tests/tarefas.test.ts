@@ -25,6 +25,7 @@ function tarefa(parcial: Partial<Tarefa> & { titulo: string }): Tarefa {
     prazo: null,
     projeto: null,
     pomodoros: 0,
+    estimativa: null,
     adiadaAte: null,
     rotina: null,
     ...parcial
@@ -104,6 +105,7 @@ Anotações livres.
         prazo: '2026-11-18',
         projeto: 'AMS Cliente X',
         pomodoros: 2,
+        estimativa: null,
         adiadaAte: null,
         rotina: null
       }
@@ -127,6 +129,7 @@ Anotações livres.
         prazo: null,
         projeto: null,
         pomodoros: 0,
+        estimativa: null,
         adiadaAte: null,
         rotina: null
       }

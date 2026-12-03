@@ -15,6 +15,8 @@
   let titulo = $state('')
   let prioridadeAlta = $state(false)
   let prazo = $state<PedidoDeCaptura['prazo']>(null)
+  // Estimativa em pomodoros: campo vazio = sem estimativa.
+  let estimativa = $state('')
   let erro = $state<string | null>(null)
   let salvando = $state(false)
   let campo: HTMLInputElement
@@ -38,7 +40,8 @@
     const resultado = await window.api.capturarTarefa({
       titulo,
       prioridade: prioridadeAlta ? 'alta' : null,
-      prazo
+      prazo,
+      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa)
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -118,6 +121,20 @@
     >
       Prazo: amanhã
     </button>
+  </div>
+
+  <div class="o-field campo">
+    <label class="o-field__hint" for="captura-estimativa">Estimativa (pomodoros)</label>
+    <input
+      id="captura-estimativa"
+      bind:value={estimativa}
+      class="o-field__input entrada"
+      type="number"
+      min="1"
+      max="99"
+      step="1"
+      placeholder="Opcional"
+    />
   </div>
 
   <div class="acoes">

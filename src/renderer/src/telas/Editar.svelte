@@ -22,6 +22,8 @@
   let prioridade = $state<Prioridade | null>(tarefa.prioridade)
   // svelte-ignore state_referenced_locally
   let prazo = $state(tarefa.prazo ?? '')
+  // svelte-ignore state_referenced_locally
+  let estimativa = $state(tarefa.estimativa === null ? '' : String(tarefa.estimativa))
   let erro = $state<string | null>(null)
   let ocupado = $state(false)
   let campo: HTMLInputElement
@@ -51,7 +53,8 @@
       arquivo: tarefa.arquivo,
       titulo,
       prioridade,
-      prazo: prazo === '' ? null : prazo
+      prazo: prazo === '' ? null : prazo,
+      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa)
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -145,6 +148,20 @@
         <button type="button" class="link" onclick={() => (prazo = '')}>Limpar</button>
       {/if}
     </div>
+  </div>
+
+  <div class="o-field campo">
+    <label class="o-field__hint" for="editar-estimativa">Estimativa (pomodoros)</label>
+    <input
+      id="editar-estimativa"
+      bind:value={estimativa}
+      class="o-field__input entrada"
+      type="number"
+      min="1"
+      max="99"
+      step="1"
+      placeholder="Sem estimativa"
+    />
   </div>
 
   <div class="links">

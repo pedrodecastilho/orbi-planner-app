@@ -187,6 +187,7 @@ function tarefa(arquivo: string, rotina: Tarefa['rotina'], parcial: Partial<Tare
     prazo: null,
     projeto: null,
     pomodoros: 0,
+    estimativa: null,
     adiadaAte: null,
     rotina,
     ...parcial
@@ -583,6 +584,7 @@ describe('itens da rotina do dia (lista do bloco da Rotina da manhã)', () => {
       prazo: null,
       projeto: null,
       pomodoros: 0,
+      estimativa: null,
       adiadaAte: null,
       rotina
     }) as Tarefa
