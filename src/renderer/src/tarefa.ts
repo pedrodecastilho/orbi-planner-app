@@ -42,3 +42,9 @@ export function linhaDeContexto(
   if (rotina) return `Rotina · ${rotina.posicao} de ${rotina.total}`
   return tarefa.projeto ? `Agora · ${tarefa.projeto}` : 'Agora'
 }
+
+/** "2 de 4 pomodoros" (feitos de estimados); null se a tarefa não tem estimativa. */
+export function descreverEstimativa(tarefa: Tarefa): string | null {
+  if (tarefa.estimativa === null) return null
+  return `${tarefa.pomodoros} de ${tarefa.estimativa} ${tarefa.estimativa === 1 ? 'pomodoro' : 'pomodoros'}`
+}

@@ -6,7 +6,12 @@
 // Prioridade, prazo e adiamento mexem só na linha do campo (ver campos.ts).
 
 import { existsSync, renameSync } from 'node:fs'
-import type { Prioridade, ResultadoDaEdicao, ResultadoDoAdiamento } from '../../shared/tipos'
+import {
+  estimativaValida,
+  type Prioridade,
+  type ResultadoDaEdicao,
+  type ResultadoDoAdiamento
+} from '../../shared/tipos'
 import { nomeDeArquivoSeguro } from './captura'
 import { definirCamposNoTexto } from './campos'
 import { arquivoNaPasta, caminhoCompleto, ehDeRotina, nomeDeNotaValido } from './caminhos'
@@ -18,6 +23,8 @@ export interface Edicao {
   prioridade: Prioridade | null
   /** AAAA-MM-DD ou null para tirar o prazo. */
   prazo: string | null
+  /** Estimativa em pomodoros (1 a 99) ou null para tirar. */
+  estimativa?: number | null
 }
 
 /** "2026-11-20" é uma data de verdade? (recusa "2026-13-45" e textos soltos) */
@@ -45,6 +52,10 @@ export function editarTarefa(
   if (edicao.prazo !== null && !dataValida(edicao.prazo)) {
     return { ok: false, erro: 'O prazo não é uma data válida.' }
   }
+  const estimativa = edicao.estimativa ?? null
+  if (estimativa !== null && !estimativaValida(estimativa)) {
+    return { ok: false, erro: 'A estimativa deve ser um número de 1 a 99 pomodoros.' }
+  }
   const nome = nomeDeArquivoSeguro(edicao.titulo)
   if (nome === null) return { ok: false, erro: 'O título não pode ficar vazio.' }
 
@@ -68,7 +79,8 @@ export function editarTarefa(
         original,
         [
           ['prioridade', edicao.prioridade],
-          ['prazo', edicao.prazo]
+          ['prazo', edicao.prazo],
+          ['estimativa', estimativa === null ? null : String(estimativa)]
         ],
         id
       )

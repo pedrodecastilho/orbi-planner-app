@@ -7,7 +7,7 @@
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import { contextoDoFocoPausado, formatarTempo, legendaDoAnel } from '../relogio'
-  import { descreverPrazo, linhaDeContexto } from '../tarefa'
+  import { descreverEstimativa, descreverPrazo, linhaDeContexto } from '../tarefa'
   import type { FaseDaTroca } from '../troca'
   import Anel from './Anel.svelte'
 
@@ -48,6 +48,7 @@
     aoEncerrarODia
   }: Props = $props()
 
+  const estimativa = $derived(fila?.atual ? descreverEstimativa(fila.atual) : null)
   const prazo = $derived(fila?.atual ? descreverPrazo(fila.atual.prazo, new Date()) : null)
 </script>
 
@@ -113,10 +114,13 @@
           </svg>
         </button>
       </div>
-      {#if prazo || fila.atual.prioridade === 'alta'}
+      {#if prazo || estimativa || fila.atual.prioridade === 'alta'}
         <div class="o-chips">
           {#if prazo}
             <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
+          {/if}
+          {#if estimativa}
+            <span class="o-chip">{estimativa}</span>
           {/if}
           {#if fila.atual.prioridade === 'alta'}
             <span class="o-chip o-chip--focus">Prioridade alta</span>

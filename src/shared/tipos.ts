@@ -65,6 +65,8 @@ export interface Tarefa {
   /** Nome do projeto, sem os colchetes do link do Obsidian. */
   projeto: string | null
   pomodoros: number
+  /** Quantos pomodoros a tarefa deve levar (campo `estimativa`); null se não há estimativa. */
+  estimativa: number | null
   /** "Deixada para amanhã": a tarefa fica fora da fila até esta data (AAAA-MM-DD). */
   adiadaAte: string | null
   /** Se a tarefa é um item da Rotina.md do dia: qual item, em que dia valeu e em que posição. */
@@ -108,6 +110,8 @@ export interface PedidoDeCaptura {
   titulo: string
   prioridade: 'alta' | null
   prazo: 'hoje' | 'amanha' | null
+  /** Estimativa em pomodoros (1 a 99) ou null. */
+  estimativa: number | null
 }
 
 export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
@@ -123,6 +127,8 @@ export interface PedidoDeEdicao {
   prioridade: Prioridade | null
   /** AAAA-MM-DD ou null (sem prazo). */
   prazo: string | null
+  /** Estimativa em pomodoros (1 a 99) ou null (sem estimativa). */
+  estimativa: number | null
 }
 
 export type ResultadoDaEdicao = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
@@ -140,4 +146,9 @@ export interface Mudanca {
   tipo: TipoDeMudanca
   /** A tarefa como está agora; null se ela não existe mais. */
   tarefa: Tarefa | null
+}
+
+/** A estimativa em pomodoros é um inteiro de 1 a 99? */
+export function estimativaValida(valor: unknown): valor is number {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor >= 1 && valor <= 99
 }

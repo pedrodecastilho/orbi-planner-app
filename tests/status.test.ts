@@ -199,6 +199,7 @@ describe('aplicarPuladas', () => {
     prazo: null,
     projeto: null,
     pomodoros: 0,
+    estimativa: null,
     adiadaAte: null,
     rotina: null
   })

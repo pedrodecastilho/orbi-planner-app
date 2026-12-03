@@ -17,6 +17,7 @@ function tarefa(parcial: Partial<Tarefa> & { arquivo: string }): Tarefa {
     prazo: null,
     projeto: null,
     pomodoros: 0,
+    estimativa: null,
     adiadaAte: null,
     rotina: null,
     ...parcial
@@ -145,6 +146,7 @@ describe('restauro', () => {
     prazo: '2026-11-25',
     projeto: 'AMS Cliente X',
     pomodoros: 3,
+    estimativa: null,
     adiadaAte: '2026-11-21'
   })
 

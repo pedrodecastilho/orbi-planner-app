@@ -9,7 +9,7 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Prioridade, Tarefa } from '../../shared/tipos'
+import { estimativaValida, type Prioridade, type Tarefa } from '../../shared/tipos'
 import { dataCompacta } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
 import { PASTA_DE_TAREFAS, lerTarefas, lerTarefaDoTexto } from './tarefas'
@@ -21,6 +21,8 @@ export interface NovaTarefa {
   prioridade?: Prioridade | null
   /** Data limite, AAAA-MM-DD. */
   prazo?: string | null
+  /** Estimativa em pomodoros (1 a 99). */
+  estimativa?: number | null
 }
 
 const NOMES_RESERVADOS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
@@ -65,6 +67,7 @@ export function montarNota(id: string, nova: NovaTarefa): string {
   const linhas = ['---', `id: ${id}`, 'status: pendente']
   if (nova.prioridade) linhas.push(`prioridade: ${nova.prioridade}`)
   if (nova.prazo) linhas.push(`prazo: ${nova.prazo}`)
+  if (estimativaValida(nova.estimativa)) linhas.push(`estimativa: ${nova.estimativa}`)
   linhas.push('pomodoros: 0', '---', '')
   return linhas.join('\n')
 }

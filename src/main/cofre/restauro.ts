@@ -6,7 +6,7 @@
 // Nunca sobrescreve: se já existe uma nota com esse nome, nada é gravado.
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import type { Tarefa } from '../../shared/tipos'
+import { estimativaValida, type Tarefa } from '../../shared/tipos'
 import { caminhoCompleto, ehDeRotina, nomeDeNotaValido, pastaDasNotas } from './caminhos'
 import { cofreEstaPronto } from './estrutura'
 import { dataValida } from './edicao'
@@ -33,7 +33,8 @@ export function ehTarefa(valor: unknown): valor is Tarefa {
     (t['prazo'] === null || dataValida(t['prazo'])) &&
     (t['adiadaAte'] === null || dataValida(t['adiadaAte'])) &&
     textoOuNull(t['projeto']) &&
-    Number.isInteger(t['pomodoros'])
+    Number.isInteger(t['pomodoros']) &&
+    (t['estimativa'] === null || estimativaValida(t['estimativa']))
   )
 }
 
@@ -46,6 +47,7 @@ export function montarNotaRestaurada(t: Tarefa): string {
   if (t.prazo) linhas.push(`prazo: ${t.prazo}`)
   if (t.projeto) linhas.push(`projeto: "[[${t.projeto.replace(/["\]]/g, '')}]]"`)
   linhas.push(`pomodoros: ${t.pomodoros}`)
+  if (t.estimativa) linhas.push(`estimativa: ${t.estimativa}`)
   if (t.adiadaAte) linhas.push(`adiada_ate: ${t.adiadaAte}`)
   linhas.push('---', '')
   return linhas.join('\n')

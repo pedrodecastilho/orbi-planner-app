@@ -1,18 +1,19 @@
 // A fila de foco e as ações sobre as tarefas (concluir, editar, adiar, capturar).
 
 import { app, ipcMain, shell } from 'electron'
-import type {
-  FilaDeFoco,
-  ItemDaRotinaDoDia,
-  PedidoDeCaptura,
-  PedidoDeEdicao,
-  Prioridade,
-  ResultadoDaCaptura,
-  ResultadoDaEdicao,
-  ResultadoDeStatus,
-  ResultadoDoAdiamento,
-  ResultadoSimples,
-  StatusTarefa
+import {
+  estimativaValida,
+  type FilaDeFoco,
+  type ItemDaRotinaDoDia,
+  type PedidoDeCaptura,
+  type PedidoDeEdicao,
+  type Prioridade,
+  type ResultadoDaCaptura,
+  type ResultadoDaEdicao,
+  type ResultadoDeStatus,
+  type ResultadoDoAdiamento,
+  type ResultadoSimples,
+  type StatusTarefa
 } from '../../shared/tipos'
 import { lerCofreEscolhido } from '../configuracao'
 import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/tarefas'
@@ -166,7 +167,8 @@ export function registrarAsTarefas(): void {
       typeof p.titulo !== 'string' ||
       p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
       !prioridades.includes(p.prioridade ?? null) ||
-      (p.prazo !== null && p.prazo !== undefined && !dataValida(p.prazo))
+      (p.prazo !== null && p.prazo !== undefined && !dataValida(p.prazo)) ||
+      (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa))
     ) {
       return { ok: false, erro: 'Pedido de edição inválido.' }
     }
@@ -176,7 +178,8 @@ export function registrarAsTarefas(): void {
     return editarTarefa(cofre, p.arquivo, {
       titulo: p.titulo,
       prioridade: p.prioridade ?? null,
-      prazo: p.prazo ?? null
+      prazo: p.prazo ?? null,
+      estimativa: p.estimativa ?? null
     })
   })
 
@@ -222,7 +225,8 @@ export function registrarAsTarefas(): void {
         typeof p.titulo !== 'string' ||
         p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
         (p.prioridade !== null && p.prioridade !== 'alta') ||
-        (p.prazo !== null && p.prazo !== 'hoje' && p.prazo !== 'amanha')
+        (p.prazo !== null && p.prazo !== 'hoje' && p.prazo !== 'amanha') ||
+        (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa))
       ) {
         return { ok: false, erro: 'Pedido de captura inválido.' }
       }
@@ -236,7 +240,7 @@ export function registrarAsTarefas(): void {
         const prazo = p.prazo === null ? null : dataDoPrazo(p.prazo, agora)
         const tarefa = criarTarefa(
           cofre,
-          { titulo: p.titulo, prioridade: p.prioridade, prazo },
+          { titulo: p.titulo, prioridade: p.prioridade, prazo, estimativa: p.estimativa ?? null },
           agora
         )
         return { ok: true, tarefa }

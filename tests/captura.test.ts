@@ -92,6 +92,7 @@ describe('montarNota', () => {
         prazo: '2026-11-20',
         projeto: null,
         pomodoros: 0,
+        estimativa: null,
         adiadaAte: null,
         rotina: null
       }
