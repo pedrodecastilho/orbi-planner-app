@@ -17,7 +17,8 @@ import { criarBandeja } from '../bandeja'
 import { atualizarABarra } from '../barra/barra'
 import { nomeDeNotaValido } from '../cofre/caminhos'
 import { executarBackup } from './backup'
-import { notificarETocar } from './som'
+import { lerConfiguracoes } from '../cofre/configuracoes'
+import { notificarETocar, tocarSomDoOrbi } from './som'
 import { mudarAReuniao, reuniaoAte } from './reuniao'
 
 const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
@@ -26,7 +27,8 @@ const ACOES_DO_RELOGIO: AcaoDoRelogio[] = [
   'zerar',
   'rotina',
   'lanche',
-  'almoco'
+  'almoco',
+  'concluir-rotina'
 ]
 
 // O relógio do Pomodoro vive aqui (no processo principal) para continuar certo com a janela escondida.
@@ -88,6 +90,11 @@ export function registrarORelogio(): void {
       for (const janela of BrowserWindow.getAllWindows()) {
         if (!janela.isDestroyed()) janela.webContents.send('relogio-mudou', estado)
       }
+    },
+    aoConcluirARotina: () => {
+      // O sino da rotina toca só aqui, ao concluí-la (marcar cada item é silencioso).
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (cofre && lerConfiguracoes(cofre).somConcluir) void tocarSomDoOrbi('concluir-tarefa')
     },
     aoDormir: () => {
       for (const janela of BrowserWindow.getAllWindows()) {

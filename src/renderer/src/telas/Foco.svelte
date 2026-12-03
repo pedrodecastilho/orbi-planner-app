@@ -379,6 +379,10 @@
     void window.api.agirNoRelogio('alternar').then((e) => (relogio = e))
   }
 
+  function concluirARotina(): void {
+    void window.api.agirNoRelogio('concluir-rotina').then((e) => (relogio = e))
+  }
+
   function voltarAoFocoDoRelogio(): void {
     void window.api.agirNoRelogio('voltar').then((e) => (relogio = e))
   }
@@ -650,6 +654,7 @@
         agora={agoraMs}
         depois={fila?.atual?.titulo ?? null}
         aoVoltar={voltarAoFocoDoRelogio}
+        aoConcluirARotina={concluirARotina}
         aoFinalizar={sairDoBloco}
         aoPausar={alternarRelogioDoBloco}
         aoMudarItem={() => void atualizarFila()}

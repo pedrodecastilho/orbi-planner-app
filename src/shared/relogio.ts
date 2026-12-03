@@ -42,7 +42,15 @@ export interface EstadoDoRelogio {
   interrompido?: FocoInterrompido | null
 }
 
-export type AcaoDoRelogio = 'alternar' | 'voltar' | 'zerar' | 'rotina' | 'lanche' | 'almoco'
+export type AcaoDoRelogio =
+  | 'alternar'
+  | 'voltar'
+  | 'zerar'
+  | 'rotina'
+  | 'lanche'
+  | 'almoco'
+  // "Concluir rotina" (ou marcar o último item): volta ao pomodoro e toca o sino, uma vez.
+  | 'concluir-rotina'
 
 /** Quanto falta agora (ms), nunca negativo. */
 export function restanteAgora(e: EstadoDoRelogio, agora: number): number {
