@@ -29,6 +29,7 @@
   import {
     AVISO_DE_REINICIO,
     AVISO_DE_SONO,
+    deveAbrirNaRotina,
     nomeDoBloco,
     refeicaoDoBloco,
     estaNaPausa,
@@ -539,8 +540,20 @@
 
   // Ao abrir: lê a fila e faz o backup do dia se ainda não houve. Sempre que a janela volta
   // a ser a ativa (depois de você editar algo no Obsidian), a fila é lida de novo.
+  // Na primeira abertura do dia, com itens da rotina por fazer, abre na tela da Rotina (parada, com
+  // "Iniciar"). A fila é lida antes: é ela que prepara os itens de hoje a partir do Rotina.md.
+  async function abrirNaRotinaDaManha(): Promise<void> {
+    const primeira = await window.api.primeiraAberturaDoDia()
+    if (!primeira) return
+    await atualizarFila()
+    const [itens, atual] = await Promise.all([window.api.lerRotinaDoDia(), window.api.lerRelogio()])
+    if (deveAbrirNaRotina(primeira, itens, atual))
+      relogio = await window.api.agirNoRelogio('rotina')
+  }
+
   onMount(() => {
     void atualizarFila()
+    void abrirNaRotinaDaManha()
     conferirAConfiguracao()
     void window.api.backupDoDia().then(aplicar)
     void window.api.lerRelogio().then((e) => {
