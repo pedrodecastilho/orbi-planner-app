@@ -114,6 +114,12 @@ export interface Projeto {
   status: StatusDoProjeto
 }
 
+/** Um projeto com o que há nele: tarefas por fazer (na ordem do cofre) e quantas já foram concluídas. */
+export interface ProjetoComTarefas extends Projeto {
+  pendentes: Array<{ arquivo: string; titulo: string; fazendo: boolean }>
+  concluidas: number
+}
+
 export interface PedidoDeCaptura {
   titulo: string
   prioridade: 'alta' | null

@@ -13,6 +13,7 @@
   import CofreInacessivel from './CofreInacessivel.svelte'
   import Resumo from './Resumo.svelte'
   import Configuracoes from './Configuracoes.svelte'
+  import Projetos from './Projetos.svelte'
   import Compacta from './Compacta.svelte'
   import Confirmar from './Confirmar.svelte'
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
@@ -159,6 +160,7 @@
   // Fim do dia: tela cheia com o resumo.
   let resumindo = $state(false)
   let configurando = $state(false)
+  let vendoProjetos = $state(false)
   // Pergunta rápida por cima da tela ("Interromper o foco?", "Finalizar lanche?").
   interface Pergunta {
     pergunta: string
@@ -172,7 +174,13 @@
   let perguntando = $state<Pergunta | null>(null)
 
   const popupAberto = $derived(
-    capturando || editando || removida !== null || resumindo || configurando || perguntando !== null
+    capturando ||
+      editando ||
+      removida !== null ||
+      resumindo ||
+      configurando ||
+      vendoProjetos ||
+      perguntando !== null
   )
 
   function fecharOResumo(): void {
@@ -693,6 +701,13 @@
   <TarefaRemovida tarefa={removida} aoSeguir={seguirDaRemovida} aoRestaurar={restaurarRemovida} />
 {:else if resumindo}
   <Resumo aoVoltar={fecharOResumo} />
+{:else if vendoProjetos}
+  <Projetos
+    aoVoltar={() => {
+      vendoProjetos = false
+      void atualizarFila()
+    }}
+  />
 {:else if configurando}
   <Configuracoes
     cofre={fila?.cofre ?? null}
@@ -766,6 +781,7 @@
       aoVoltarAoPomodoro={sairDoBloco}
       aoCapturar={abrirCaptura}
       aoEncerrarODia={() => (resumindo = true)}
+      aoAbrirProjetos={() => (vendoProjetos = true)}
       aoAbrirConfiguracoes={() => (configurando = true)}
     />
   </main>

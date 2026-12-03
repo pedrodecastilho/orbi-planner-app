@@ -9,6 +9,7 @@ import {
   type PedidoDeEdicao,
   type Prioridade,
   type Projeto,
+  type ProjetoComTarefas,
   type ResultadoDaCaptura,
   type ResultadoDaEdicao,
   type ResultadoDeStatus,
@@ -21,6 +22,12 @@ import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/taref
 import { mudarStatusDaTarefa } from '../cofre/status'
 import { ehTarefa, restaurarTarefa } from '../cofre/restauro'
 import { lerProjetosAtivos, nomeDeProjetoValido } from '../cofre/projetos'
+import {
+  criarProjeto,
+  lerProjetosComTarefas,
+  mudarStatusDoProjeto,
+  renomearProjeto
+} from '../cofre/gestao-de-projetos'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from '../cofre/edicao'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from '../cofre/captura'
 import { dataComTracos } from '../cofre/datas'
@@ -164,6 +171,38 @@ export function registrarAsTarefas(): void {
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     return cofre ? lerProjetosAtivos(cofre) : []
   })
+
+  // A tela de Projetos: todos os projetos, com as tarefas de cada um.
+  ipcMain.handle('projetos-com-tarefas', async (): Promise<ProjetoComTarefas[]> => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    return cofre ? lerProjetosComTarefas(cofre) : []
+  })
+
+  // Criar, renomear, arquivar e restaurar projeto. Antes de gravar, garante o backup do dia.
+  ipcMain.handle('criar-projeto', async (_evento, nome: unknown): Promise<ResultadoSimples> => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+    await executarBackup(false)
+    return criarProjeto(cofre, nome)
+  })
+  ipcMain.handle(
+    'renomear-projeto',
+    async (_evento, antigo: unknown, novo: unknown): Promise<ResultadoSimples> => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+      await executarBackup(false)
+      return renomearProjeto(cofre, antigo, novo)
+    }
+  )
+  ipcMain.handle(
+    'status-do-projeto',
+    async (_evento, nome: unknown, status: unknown): Promise<ResultadoSimples> => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+      await executarBackup(false)
+      return mudarStatusDoProjeto(cofre, nome, status)
+    }
+  )
 
   // Editar: título (renomeia a nota), prioridade e prazo. Antes de gravar, garante o backup do dia.
   ipcMain.handle('editar-tarefa', async (_evento, pedido: unknown): Promise<ResultadoDaEdicao> => {

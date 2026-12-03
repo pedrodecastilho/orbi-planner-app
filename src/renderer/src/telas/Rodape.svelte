@@ -1,6 +1,6 @@
 <!--
-  O rodapé da tela de foco, só com ícones (nome e dica em cada um): Blocos (com o menu que flutua por cima), Capturar, Encerrar o dia
-  e Configurações.
+  O rodapé da tela de foco, só com ícones (nome e dica em cada um): Blocos (com o menu que flutua por cima), Capturar, Encerrar o dia,
+  Projetos e Configurações.
 -->
 <script lang="ts">
   import type { Configuracoes as DadosDaConfiguracao } from '../../../shared/configuracoes'
@@ -18,6 +18,7 @@
     aoVoltarAoPomodoro: () => void
     aoCapturar: () => void
     aoEncerrarODia: () => void
+    aoAbrirProjetos: () => void
     aoAbrirConfiguracoes: () => void
   }
   let {
@@ -30,6 +31,7 @@
     aoVoltarAoPomodoro,
     aoCapturar,
     aoEncerrarODia,
+    aoAbrirProjetos,
     aoAbrirConfiguracoes
   }: Props = $props()
 </script>
@@ -120,6 +122,23 @@
         aria-hidden="true"
       >
         <path vector-effect="non-scaling-stroke" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      </svg>
+    </button>
+    <button class="o-icon-button" aria-label="Projetos" title="Projetos" onclick={aoAbrirProjetos}>
+      <svg
+        class="o-icon-sm"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          vector-effect="non-scaling-stroke"
+          d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+        />
       </svg>
     </button>
     <button
