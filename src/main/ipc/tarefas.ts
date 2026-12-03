@@ -8,6 +8,7 @@ import {
   type PedidoDeCaptura,
   type PedidoDeEdicao,
   type Prioridade,
+  type Projeto,
   type ResultadoDaCaptura,
   type ResultadoDaEdicao,
   type ResultadoDeStatus,
@@ -19,6 +20,7 @@ import { lerCofreEscolhido } from '../configuracao'
 import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/tarefas'
 import { mudarStatusDaTarefa } from '../cofre/status'
 import { ehTarefa, restaurarTarefa } from '../cofre/restauro'
+import { lerProjetosAtivos, nomeDeProjetoValido } from '../cofre/projetos'
 import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from '../cofre/edicao'
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from '../cofre/captura'
 import { dataComTracos } from '../cofre/datas'
@@ -157,6 +159,12 @@ export function registrarAsTarefas(): void {
       mudarStatus(arquivo, status, silencioso === true)
   )
 
+  // A lista de projetos ativos, para o campo Projeto da captura e da edição.
+  ipcMain.handle('listar-projetos', async (): Promise<Projeto[]> => {
+    const cofre = lerCofreEscolhido(app.getPath('userData'))
+    return cofre ? lerProjetosAtivos(cofre) : []
+  })
+
   // Editar: título (renomeia a nota), prioridade e prazo. Antes de gravar, garante o backup do dia.
   ipcMain.handle('editar-tarefa', async (_evento, pedido: unknown): Promise<ResultadoDaEdicao> => {
     const p = pedido as Partial<PedidoDeEdicao> | null
@@ -168,7 +176,8 @@ export function registrarAsTarefas(): void {
       p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
       !prioridades.includes(p.prioridade ?? null) ||
       (p.prazo !== null && p.prazo !== undefined && !dataValida(p.prazo)) ||
-      (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa))
+      (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa)) ||
+      (p.projeto !== null && p.projeto !== undefined && !nomeDeProjetoValido(p.projeto))
     ) {
       return { ok: false, erro: 'Pedido de edição inválido.' }
     }
@@ -179,7 +188,8 @@ export function registrarAsTarefas(): void {
       titulo: p.titulo,
       prioridade: p.prioridade ?? null,
       prazo: p.prazo ?? null,
-      estimativa: p.estimativa ?? null
+      estimativa: p.estimativa ?? null,
+      projeto: p.projeto
     })
   })
 
@@ -226,7 +236,8 @@ export function registrarAsTarefas(): void {
         p.titulo.length > TAMANHO_MAXIMO_DO_TITULO * 3 ||
         (p.prioridade !== null && p.prioridade !== 'alta') ||
         (p.prazo !== null && p.prazo !== 'hoje' && p.prazo !== 'amanha') ||
-        (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa))
+        (p.estimativa !== null && p.estimativa !== undefined && !estimativaValida(p.estimativa)) ||
+        (p.projeto !== null && p.projeto !== undefined && !nomeDeProjetoValido(p.projeto))
       ) {
         return { ok: false, erro: 'Pedido de captura inválido.' }
       }
@@ -240,7 +251,13 @@ export function registrarAsTarefas(): void {
         const prazo = p.prazo === null ? null : dataDoPrazo(p.prazo, agora)
         const tarefa = criarTarefa(
           cofre,
-          { titulo: p.titulo, prioridade: p.prioridade, prazo, estimativa: p.estimativa ?? null },
+          {
+            titulo: p.titulo,
+            prioridade: p.prioridade,
+            prazo,
+            estimativa: p.estimativa ?? null,
+            projeto: p.projeto ?? null
+          },
           agora
         )
         return { ok: true, tarefa }

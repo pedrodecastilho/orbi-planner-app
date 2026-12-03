@@ -106,12 +106,22 @@ export interface FilaDeFoco {
 }
 
 /** O que a tela manda ao capturar uma tarefa. O prazo vai como palavra; quem calcula a data é o lado principal. */
+export type StatusDoProjeto = 'ativo' | 'arquivado'
+
+/** Um projeto: a nota Orbi/Projetos/<nome>.md. */
+export interface Projeto {
+  nome: string
+  status: StatusDoProjeto
+}
+
 export interface PedidoDeCaptura {
   titulo: string
   prioridade: 'alta' | null
   prazo: 'hoje' | 'amanha' | null
   /** Estimativa em pomodoros (1 a 99) ou null. */
   estimativa: number | null
+  /** Nome de um projeto ativo ou null (sem projeto). */
+  projeto?: string | null
 }
 
 export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
@@ -129,6 +139,8 @@ export interface PedidoDeEdicao {
   prazo: string | null
   /** Estimativa em pomodoros (1 a 99) ou null (sem estimativa). */
   estimativa: number | null
+  /** Nome do projeto, null para tirar, ou ausente para deixar como está. */
+  projeto?: string | null
 }
 
 export type ResultadoDaEdicao = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }

@@ -1,11 +1,11 @@
 <!--
-  Popup de edição da tarefa em foco (Ctrl+E, ou clicar no título). Título, prioridade e prazo;
+  Popup de edição da tarefa em foco (Ctrl+E, ou clicar no título). Título, prioridade, prazo, estimativa e projeto;
   "Deixar para amanhã" e "Abrir no Obsidian". Enter salva, Esc fecha.
-  Mudar o título renomeia a nota; o projeto, o status e as anotações ficam como estão.
+  Mudar o título renomeia a nota; o status e as anotações ficam como estão.
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { Prioridade, Tarefa } from '../../../shared/tipos'
+  import type { Prioridade, Projeto, Tarefa } from '../../../shared/tipos'
 
   interface Props {
     tarefa: Tarefa
@@ -24,6 +24,15 @@
   let prazo = $state(tarefa.prazo ?? '')
   // svelte-ignore state_referenced_locally
   let estimativa = $state(tarefa.estimativa === null ? '' : String(tarefa.estimativa))
+  // svelte-ignore state_referenced_locally
+  let projeto = $state(tarefa.projeto ?? '')
+  let projetos = $state<Projeto[]>([])
+  // Um projeto que a tarefa já tem mas que não está na lista (texto livre, ou arquivado) continua escolhível.
+  const nomesDosProjetos = $derived(
+    tarefa.projeto && !projetos.some((p) => p.nome === tarefa.projeto)
+      ? [tarefa.projeto, ...projetos.map((p) => p.nome)]
+      : projetos.map((p) => p.nome)
+  )
   let erro = $state<string | null>(null)
   let ocupado = $state(false)
   let campo: HTMLInputElement
@@ -31,6 +40,7 @@
   onMount(() => {
     campo.focus()
     campo.select()
+    void window.api.listarProjetos().then((lista) => (projetos = lista))
   })
 
   const opcoes: Array<{ valor: Prioridade | null; rotulo: string }> = [
@@ -54,7 +64,9 @@
       titulo,
       prioridade,
       prazo: prazo === '' ? null : prazo,
-      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa)
+      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa),
+      // Só manda o projeto se mudou; assim o link que está na nota não é regravado à toa.
+      projeto: projeto === (tarefa.projeto ?? '') ? undefined : projeto === '' ? null : projeto
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -163,6 +175,18 @@
       placeholder="Sem estimativa"
     />
   </div>
+
+  {#if nomesDosProjetos.length > 0}
+    <div class="o-field campo">
+      <label class="o-field__hint" for="editar-projeto">Projeto</label>
+      <select id="editar-projeto" bind:value={projeto} class="o-field__input entrada">
+        <option value="">Sem projeto</option>
+        {#each nomesDosProjetos as nome (nome)}
+          <option value={nome}>{nome}</option>
+        {/each}
+      </select>
+    </div>
+  {/if}
 
   <div class="links">
     <button type="button" class="link" onclick={deixarParaAmanha} disabled={ocupado}>

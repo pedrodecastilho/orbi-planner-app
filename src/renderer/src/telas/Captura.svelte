@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { PedidoDeCaptura, Tarefa } from '../../../shared/tipos'
+  import type { PedidoDeCaptura, Projeto, Tarefa } from '../../../shared/tipos'
 
   interface Props {
     aoSalvar: (tarefa: Tarefa) => void
@@ -17,11 +17,17 @@
   let prazo = $state<PedidoDeCaptura['prazo']>(null)
   // Estimativa em pomodoros: campo vazio = sem estimativa.
   let estimativa = $state('')
+  // Projeto: lista dos ativos; vazio = sem projeto. O campo só aparece se existir algum projeto.
+  let projetos = $state<Projeto[]>([])
+  let projeto = $state('')
   let erro = $state<string | null>(null)
   let salvando = $state(false)
   let campo: HTMLInputElement
 
-  onMount(() => campo.focus())
+  onMount(() => {
+    campo.focus()
+    void window.api.listarProjetos().then((lista) => (projetos = lista))
+  })
 
   // Clicar de novo na etiqueta já escolhida desliga.
   function alternarPrazo(escolhido: 'hoje' | 'amanha'): void {
@@ -41,7 +47,8 @@
       titulo,
       prioridade: prioridadeAlta ? 'alta' : null,
       prazo,
-      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa)
+      estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa),
+      projeto: projeto === '' ? null : projeto
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -136,6 +143,18 @@
       placeholder="Opcional"
     />
   </div>
+
+  {#if projetos.length > 0}
+    <div class="o-field campo">
+      <label class="o-field__hint" for="captura-projeto">Projeto</label>
+      <select id="captura-projeto" bind:value={projeto} class="o-field__input entrada">
+        <option value="">Sem projeto</option>
+        {#each projetos as p (p.nome)}
+          <option value={p.nome}>{p.nome}</option>
+        {/each}
+      </select>
+    </div>
+  {/if}
 
   <div class="acoes">
     <button type="button" class="o-button o-button--secondary" onclick={aoFechar}>Cancelar</button>

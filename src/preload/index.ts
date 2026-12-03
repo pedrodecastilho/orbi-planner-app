@@ -14,6 +14,7 @@ import type {
   PedidoDeCaptura,
   ItemDaRotinaDoDia,
   PedidoDeEdicao,
+  Projeto,
   ResultadoDaEdicao,
   ResultadoDoAdiamento,
   ResultadoSimples,
@@ -91,6 +92,8 @@ const api = {
     status: StatusTarefa,
     silencioso = false
   ): Promise<ResultadoDeStatus> => ipcRenderer.invoke('mudar-status', arquivo, status, silencioso),
+  /** Os projetos ativos (notas de Orbi/Projetos/), para o campo Projeto. */
+  listarProjetos: (): Promise<Projeto[]> => ipcRenderer.invoke('listar-projetos'),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),

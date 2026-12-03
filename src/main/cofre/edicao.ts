@@ -13,8 +13,9 @@ import {
   type ResultadoDoAdiamento
 } from '../../shared/tipos'
 import { nomeDeArquivoSeguro } from './captura'
-import { definirCamposNoTexto } from './campos'
+import { definirCamposNoTexto, type CampoNovo } from './campos'
 import { arquivoNaPasta, caminhoCompleto, ehDeRotina, nomeDeNotaValido } from './caminhos'
+import { nomeDeProjetoValido, valorDoCampoProjeto } from './projetos'
 import { atualizarNota } from './status'
 import { lerTarefaDoTexto } from './tarefas'
 
@@ -25,6 +26,8 @@ export interface Edicao {
   prazo: string | null
   /** Estimativa em pomodoros (1 a 99) ou null para tirar. */
   estimativa?: number | null
+  /** Nome do projeto, null para tirar, ou ausente para não mexer no campo. */
+  projeto?: string | null
 }
 
 /** "2026-11-20" é uma data de verdade? (recusa "2026-13-45" e textos soltos) */
@@ -56,6 +59,9 @@ export function editarTarefa(
   if (estimativa !== null && !estimativaValida(estimativa)) {
     return { ok: false, erro: 'A estimativa deve ser um número de 1 a 99 pomodoros.' }
   }
+  if (edicao.projeto && !nomeDeProjetoValido(edicao.projeto)) {
+    return { ok: false, erro: 'O nome do projeto não é válido.' }
+  }
   const nome = nomeDeArquivoSeguro(edicao.titulo)
   if (nome === null) return { ok: false, erro: 'O título não pode ficar vazio.' }
 
@@ -75,15 +81,16 @@ export function editarTarefa(
     pastaDoCofre,
     arquivo,
     (original, id) => {
-      const { texto } = definirCamposNoTexto(
-        original,
-        [
-          ['prioridade', edicao.prioridade],
-          ['prazo', edicao.prazo],
-          ['estimativa', estimativa === null ? null : String(estimativa)]
-        ],
-        id
-      )
+      const campos: CampoNovo[] = [
+        ['prioridade', edicao.prioridade],
+        ['prazo', edicao.prazo],
+        ['estimativa', estimativa === null ? null : String(estimativa)]
+      ]
+      // O projeto só é regravado quando a edição mexe nele (senão o link da nota fica como está).
+      if (edicao.projeto !== undefined) {
+        campos.push(['projeto', edicao.projeto ? valorDoCampoProjeto(edicao.projeto) : null])
+      }
+      const { texto } = definirCamposNoTexto(original, campos, id)
       return { texto, valor: texto }
     },
     agora

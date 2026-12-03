@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { estimativaValida, type Prioridade, type Tarefa } from '../../shared/tipos'
 import { dataCompacta } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
+import { nomeDeProjetoValido, valorDoCampoProjeto } from './projetos'
 import { PASTA_DE_TAREFAS, lerTarefas, lerTarefaDoTexto } from './tarefas'
 
 export const TAMANHO_MAXIMO_DO_TITULO = 100
@@ -23,6 +24,8 @@ export interface NovaTarefa {
   prazo?: string | null
   /** Estimativa em pomodoros (1 a 99). */
   estimativa?: number | null
+  /** Nome de um projeto (vira `projeto: "[[Nome]]"`). */
+  projeto?: string | null
 }
 
 const NOMES_RESERVADOS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
@@ -68,6 +71,9 @@ export function montarNota(id: string, nova: NovaTarefa): string {
   if (nova.prioridade) linhas.push(`prioridade: ${nova.prioridade}`)
   if (nova.prazo) linhas.push(`prazo: ${nova.prazo}`)
   if (estimativaValida(nova.estimativa)) linhas.push(`estimativa: ${nova.estimativa}`)
+  if (nova.projeto && nomeDeProjetoValido(nova.projeto)) {
+    linhas.push(`projeto: ${valorDoCampoProjeto(nova.projeto)}`)
+  }
   linhas.push('pomodoros: 0', '---', '')
   return linhas.join('\n')
 }
