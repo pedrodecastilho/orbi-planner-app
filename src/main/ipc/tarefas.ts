@@ -39,7 +39,13 @@ import { ehAPrimeiraAberturaDoDia } from '../abertura'
 import { executarBackup } from './backup'
 import { tocarSomDoOrbi } from './som'
 
-const STATUS_VALIDOS: StatusTarefa[] = ['pendente', 'fazendo', 'concluida']
+const STATUS_VALIDOS: StatusTarefa[] = [
+  'pendente',
+  'fazendo',
+  'concluida',
+  'bloqueada',
+  'aguardando'
+]
 
 async function mudarStatus(
   arquivo: unknown,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepararCofre } from '../src/main/cofre/estrutura'
@@ -104,5 +104,19 @@ describe('lerKanban', () => {
     expect(k.pendente).toEqual([
       { arquivo: b.arquivo, titulo: 'Com projeto', projeto: 'AMS', hora: null }
     ])
+  })
+
+  it('arrastar entre colunas: sair de Concluída limpa a hora, e bloqueada volta a pendente sem perder o resto da nota', () => {
+    const a = criarTarefa(cofre, { titulo: 'Vai e volta' })
+    const caminho = caminhoCompleto(cofre, a.arquivo)
+    expect(mudarStatusDaTarefa(cofre, a.arquivo, 'concluida').ok).toBe(true)
+    expect(readFileSync(caminho, 'utf8')).toContain('concluida_em:')
+    expect(mudarStatusDaTarefa(cofre, a.arquivo, 'bloqueada').ok).toBe(true)
+    expect(readFileSync(caminho, 'utf8')).not.toContain('concluida_em')
+    expect(lerKanban(cofre, hoje).bloqueada).toHaveLength(1)
+    expect(mudarStatusDaTarefa(cofre, a.arquivo, 'pendente').ok).toBe(true)
+    const k = lerKanban(cofre, hoje)
+    expect(k.bloqueada).toEqual([])
+    expect(k.pendente.map((x) => x.arquivo)).toEqual([a.arquivo])
   })
 })
