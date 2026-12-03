@@ -25,6 +25,7 @@ import { lerConfiguracoes } from '../cofre/configuracoes'
 import { diasParaEncerrar, encerrarAutomaticamente } from '../cofre/fimDoDia'
 import { atualizarModeloAntigoDosLembretes } from '../lembretes/formato'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from '../cofre/rotina'
+import { ehAPrimeiraAberturaDoDia } from '../abertura'
 import { executarBackup } from './backup'
 import { tocarSomDoOrbi } from './som'
 
@@ -95,7 +96,17 @@ function dataDoPrazo(prazo: 'hoje' | 'amanha', agora: Date): string {
   return dataComTracos(dia)
 }
 
+// A primeira abertura do dia é decidida uma vez por execução do Orbi: pedidos seguintes (por exemplo, a
+// tela recarregada) respondem não.
+let aberturaDoDiaJaConferida = false
+
 export function registrarAsTarefas(): void {
+  ipcMain.handle('primeira-abertura-do-dia', (): boolean => {
+    if (aberturaDoDiaJaConferida) return false
+    aberturaDoDiaJaConferida = true
+    return ehAPrimeiraAberturaDoDia(app.getPath('userData'), dataComTracos(new Date()))
+  })
+
   // Os itens da rotina de hoje (a lista do bloco da Rotina da manhã).
   ipcMain.handle('rotina-do-dia', (): ItemDaRotinaDoDia[] => {
     const cofre = lerCofreEscolhido(app.getPath('userData'))

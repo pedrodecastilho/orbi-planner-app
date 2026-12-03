@@ -130,3 +130,17 @@ export function rodapeDoBloco(e: EstadoDoRelogio): string {
   const mm = String(fim.getMinutes()).padStart(2, '0')
   return `Termina às ${hh}:${mm}`
 }
+
+/**
+ * Abrir na Rotina da manhã: só na primeira abertura do dia, se a rotina de hoje tem itens por fazer e o
+ * relógio ainda não está num bloco. Tem prioridade sobre um pomodoro pausado (ele fica guardado e volta
+ * pausado quando a rotina acabar). Com a rotina toda feita (ou sem itens), abre no foco.
+ */
+export function deveAbrirNaRotina(
+  primeiraAberturaDoDia: boolean,
+  itensDaRotina: { concluida: boolean }[],
+  e: EstadoDoRelogio | null
+): boolean {
+  if (!primeiraAberturaDoDia || estaNoBloco(e)) return false
+  return itensDaRotina.length > 0 && itensDaRotina.some((item) => !item.concluida)
+}

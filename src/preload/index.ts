@@ -98,6 +98,8 @@ const api = {
   /** Botões da barra de título própria: recolher para a barra compacta e esconder na bandeja. */
   recolherJanela: (): Promise<void> => ipcRenderer.invoke('janela-recolher'),
   esconderJanela: (): Promise<void> => ipcRenderer.invoke('janela-esconder'),
+  /** É a primeira abertura do Orbi no dia? (Responde sim uma vez só.) */
+  primeiraAberturaDoDia: (): Promise<boolean> => ipcRenderer.invoke('primeira-abertura-do-dia'),
   lerCompacto: (): Promise<boolean> => ipcRenderer.invoke('compacto-ler'),
   /** A janela recolhida está na versão mínima (só o anel)? */
   lerMinima: (): Promise<boolean> => ipcRenderer.invoke('minima-ler'),
