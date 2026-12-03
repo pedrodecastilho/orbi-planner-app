@@ -782,6 +782,7 @@
       aoCapturar={abrirCaptura}
       aoEncerrarODia={() => (resumindo = true)}
       aoAbrirProjetos={() => (vendoProjetos = true)}
+      aoAbrirKanban={() => void window.api.abrirKanban()}
       aoAbrirConfiguracoes={() => (configurando = true)}
     />
   </main>

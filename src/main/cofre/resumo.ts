@@ -29,7 +29,7 @@ export function lerConcluidaEm(texto: string): string | null {
 }
 
 /** O dia (AAAA-MM-DD, hora local) em que o arquivo foi modificado pela última vez; null se não der para ler. */
-function diaDoArquivo(caminho: string): string | null {
+export function diaDoArquivo(caminho: string): string | null {
   try {
     return dataComTracos(statSync(caminho).mtime)
   } catch {

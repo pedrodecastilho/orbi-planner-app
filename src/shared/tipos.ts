@@ -47,7 +47,8 @@ export interface ResultadoDoBackup {
   erro: string | null
 }
 
-export type StatusTarefa = 'pendente' | 'fazendo' | 'concluida'
+/** `bloqueada` e `aguardando` tiram a tarefa da fila de foco e das colunas do Kanban (ficam em "Arquivadas"). */
+export type StatusTarefa = 'pendente' | 'fazendo' | 'concluida' | 'bloqueada' | 'aguardando'
 export type Prioridade = 'alta' | 'media' | 'baixa'
 
 /** Uma tarefa lida de uma nota em Orbi/Tarefas/. */
@@ -169,4 +170,23 @@ export interface Mudanca {
 /** A estimativa em pomodoros é um inteiro de 1 a 99? */
 export function estimativaValida(valor: unknown): valor is number {
   return typeof valor === 'number' && Number.isInteger(valor) && valor >= 1 && valor <= 99
+}
+
+/** Um cartão do Kanban: uma tarefa. `hora` (HH:MM) só nas concluídas, quando o Orbi a registrou. */
+export interface CartaoDoKanban {
+  arquivo: string
+  titulo: string
+  projeto: string | null
+  hora: string | null
+}
+
+/** O que a janela do Kanban mostra. Bloqueada e aguardando não são colunas: ficam na faixa "Arquivadas". */
+export interface Kanban {
+  cofreAcessivel: boolean
+  pendente: CartaoDoKanban[]
+  fazendo: CartaoDoKanban[]
+  /** Só as concluídas hoje. */
+  concluida: CartaoDoKanban[]
+  bloqueada: CartaoDoKanban[]
+  aguardando: CartaoDoKanban[]
 }

@@ -5,6 +5,7 @@
 
 import { Menu, Tray, app, nativeImage } from 'electron'
 import icon from '../../resources/icon.png?asset'
+import { abrirOKanban } from './janela-kanban'
 import { alternarAJanela, enviarComando, marcarSaida, mostrarAJanela } from './janela'
 import { DURACOES_DA_REUNIAO, horaDoFim, rotuloDaDuracao } from '../shared/reuniao'
 
@@ -56,6 +57,7 @@ export function criarBandeja(opcoes: OpcoesDaBandeja): void {
       },
       { type: 'separator' as const },
       { label: 'Abrir Orbi', click: () => mostrarAJanela() },
+      { label: 'Abrir Kanban', click: () => abrirOKanban() },
       { label: 'Ver resumo de hoje', click: () => enviarComando('resumo') },
       { label: 'Configurações', click: () => enviarComando('configuracoes') },
       { type: 'separator' as const },
