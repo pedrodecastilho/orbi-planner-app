@@ -1,6 +1,6 @@
 {
   "name": "orbi-planner-app",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Orbi: mostra só a tarefa de agora, cronometra o foco e lembra das pausas.",
   "main": "./out/main/index.js",
   "author": "Pedro de Castilho",
