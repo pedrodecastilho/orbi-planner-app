@@ -1,6 +1,6 @@
 {
   "name": "orbi-planner-app",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Orbi: mostra só a tarefa de agora, cronometra o foco e lembra das pausas.",
   "main": "./out/main/index.js",
   "author": "Pedro de Castilho",
@@ -22,6 +22,7 @@
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
     "archiver": "^8.0.0",
+    "electron-updater": "^6.8.11",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

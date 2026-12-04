@@ -1,0 +1,43 @@
+# Publica uma versão do Orbi: ao criar uma tag como v1.3.0, compila o instalador no Windows e o anexa
+# a um release do GitHub, junto do latest.yml. É de lá que o Orbi instalado baixa as atualizações.
+name: Publicar versão
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # Impede publicar com a tag e o package.json em desacordo (o atualizador compara as versões).
+      - name: Conferir a versão
+        shell: bash
+        run: |
+          versao="$(node -p "require('./package.json').version")"
+          if [ "v$versao" != "$GITHUB_REF_NAME" ]; then
+            echo "A tag $GITHUB_REF_NAME não bate com a versão $versao do package.json."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # Confere os tipos e gera o código (out/); o instalador sai do passo seguinte.
+      - run: npm run build
+
+      - name: Gerar o instalador e publicar o release
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

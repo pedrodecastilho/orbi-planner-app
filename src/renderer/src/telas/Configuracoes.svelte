@@ -9,6 +9,7 @@
   import type { InfoDoBackup } from '../../../shared/tipos'
   import { avisoDeTamanho, descreverBackup } from '../backup'
   import { tocarSom } from '../som'
+  import Atualizacao from './Atualizacao.svelte'
   import { aplicarTema } from '../tema'
   import {
     FAMILIAS_DE_SOM,
@@ -517,6 +518,11 @@
         {#if avisoDoTamanho}
           <p class="o-body" role="status">{avisoDoTamanho}</p>
         {/if}
+      </section>
+
+      <section>
+        <h2 class="o-context">Atualização</h2>
+        <Atualizacao />
       </section>
 
       <section>

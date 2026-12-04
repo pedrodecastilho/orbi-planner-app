@@ -45,6 +45,7 @@
   import Faixas from './Faixas.svelte'
   import PainelDeFoco from './PainelDeFoco.svelte'
   import Rodape from './Rodape.svelte'
+  import Atualizacao from './Atualizacao.svelte'
   import { puladasAoVoltar, temposDaTroca, type FaseDaTroca } from '../troca'
 
   interface Props {
@@ -793,6 +794,8 @@
         aoEncerrarODia={() => (resumindo = true)}
       />
     {/if}
+
+    <Atualizacao compacto />
 
     <Rodape
       {menuDeBlocos}

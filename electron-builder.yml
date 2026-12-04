@@ -28,5 +28,10 @@ nsis:
   oneClick: true
   perMachine: false
 npmRebuild: false
-# Sem atualização automática no MVP.
-publish: null
+# Atualização automática: o Orbi lê os releases deste repositório (público, sem login) e baixa o
+# instalador novo. O `latest.yml` que a build gera junto do instalador diz qual é a versão mais nova.
+publish:
+  provider: github
+  owner: pedrodecastilho
+  repo: orbi-planner-app
+  releaseType: release

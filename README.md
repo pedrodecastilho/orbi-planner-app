@@ -5,7 +5,7 @@ Mostra só a tarefa de agora, cronometra o foco e lembra das pausas. Windows 11.
 
 Feito com Electron + TypeScript, interface em Svelte (electron-vite).
 
-Versão atual: **1.2.0**.
+Versão atual: **1.3.0**.
 
 ## O que o Orbi faz
 
@@ -32,8 +32,8 @@ Versão atual: **1.2.0**.
   escuro ou automático (segue o Windows), e quatro famílias de som (Feltro, Madeira, Vidro, Respiro).
 - **Backup** em ZIP da pasta `Orbi/`: um por dia, os 7 mais recentes, aviso acima de 20 MB.
 
-Fica para a próxima versão (1.3): projetos, Kanban, chamados AMS, estimativa em pomodoros, tempo por
-projeto, rotina com horário, histórico de dias, resumo semanal e atualização automática.
+Novidades da 1.3: projetos, Kanban, chamados AMS, estimativa em pomodoros, tempo por projeto, rotina
+com horário, histórico de dias, resumo semanal e atualização automática.
 
 ## Onde ficam os dados
 
@@ -49,6 +49,21 @@ Tudo é Markdown, numa pasta `Orbi/` dentro do cofre do Obsidian (o Obsidian nã
 | `Orbi/Configuracoes.md` | configurações |
 
 O Orbi nunca sobrescreve um arquivo que você editou. Os backups ficam numa pasta `Backups` ao lado do cofre.
+
+## Atualização automática
+
+O Orbi instalado procura uma versão nova toda vez que abre, lendo os releases deste repositório. Se achar,
+baixa em segundo plano e avisa na tela de foco e em Configurações. O botão **Reiniciar e atualizar** só
+funciona com o relógio parado; se você não clicar, a atualização instala quando você fecha o Orbi.
+
+O instalador não é assinado: o SmartScreen do Windows pode avisar na primeira instalação.
+
+### Publicar uma versão
+
+1. Suba o número em `package.json` (`version`), faça o commit e junte na `main`.
+2. Crie a tag com o mesmo número, com `v` na frente, e envie: `git tag v1.3.0` e `git push origin v1.3.0`.
+3. O GitHub Actions (`.github/workflows/release.yml`) roda lint, testes e build, e publica o instalador e o
+   `latest.yml` num release. O repositório precisa ser público para o Orbi ler o release sem login.
 
 ## Como rodar em desenvolvimento
 
