@@ -9,6 +9,7 @@ import { lerCofreEscolhido } from './configuracao'
 import { lerConfiguracoes } from './cofre/configuracoes'
 import { abertoPeloWindows } from './sistema/inicio'
 import { soltarOAtalho } from './atalho'
+import { procurarAtualizacao } from './atualizacao'
 
 // As opções da janela vêm das Configurações do cofre (ou do padrão, antes de escolher o cofre).
 function opcoesDaJanela(): { semprePorCima: boolean; expandirPara: 'cima' | 'baixo' } {
@@ -35,6 +36,8 @@ if (!app.requestSingleInstanceLock()) {
 
     registrarPedidos()
     criarJanela({ recolhida: abertoPeloWindows(), ...opcoesDaJanela() })
+    // Ao abrir, procura uma versão mais nova (só no app instalado).
+    procurarAtualizacao()
   })
 
   // Desligar ou reiniciar o Windows com o Orbi aberto: deixa fechar, sem esconder na bandeja.

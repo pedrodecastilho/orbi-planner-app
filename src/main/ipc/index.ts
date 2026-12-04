@@ -6,6 +6,7 @@ import { lerCofreEscolhido } from '../configuracao'
 import { lerConfiguracoes } from '../cofre/configuracoes'
 import { aplicarInicioComWindows } from '../sistema/inicio'
 import { trocarAtalho } from '../atalho'
+import { registrarAAtualizacao } from '../atualizacao'
 import { registrarOBackup } from './backup'
 import { registrarOCofre } from './cofre'
 import { registrarAsConfiguracoes } from './configuracoes'
@@ -36,4 +37,5 @@ export function registrarPedidos(): void {
   registrarOResumo()
   registrarOHistorico()
   registrarABarraDeTitulo()
+  registrarAAtualizacao()
 }

@@ -8,6 +8,7 @@ import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
 import type { DetalheDoDia, ListaDoHistorico, ResultadoDaSemana } from '../shared/historico'
 import type { AvisoDoFimDoDia } from '../shared/resumo'
+import type { SituacaoDaAtualizacao } from '../shared/atualizacao'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
   AtividadesDoChamado,
@@ -63,6 +64,16 @@ const api = {
     const ouvinte = (): void => quandoDormir()
     ipcRenderer.on('relogio-dormiu', ouvinte)
     return () => ipcRenderer.removeListener('relogio-dormiu', ouvinte)
+  },
+  lerAtualizacao: (): Promise<SituacaoDaAtualizacao> => ipcRenderer.invoke('atualizacao-ler'),
+  /** Reinicia o Orbi para instalar a versão baixada (só com o relógio parado). */
+  instalarAtualizacao: (): Promise<ResultadoSimples> => ipcRenderer.invoke('atualizacao-instalar'),
+  /** A atualização mudou (achou, baixou). Devolve uma função que desfaz o aviso. */
+  aoMudarAAtualizacao: (quandoMudar: (situacao: SituacaoDaAtualizacao) => void): (() => void) => {
+    const ouvinte = (_evento: unknown, situacao: SituacaoDaAtualizacao): void =>
+      quandoMudar(situacao)
+    ipcRenderer.on('atualizacao-mudou', ouvinte)
+    return () => ipcRenderer.removeListener('atualizacao-mudou', ouvinte)
   },
   lerLembretesAtivos: (): Promise<LembreteAtivo[]> => ipcRenderer.invoke('lembretes-ativos'),
   responderAoLembrete: (id: string, resposta: RespostaAoLembrete): Promise<LembreteAtivo[]> =>

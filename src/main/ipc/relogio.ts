@@ -88,6 +88,12 @@ export function reiniciarODia(): Promise<void> {
   return reiniciarODiaDoRelogio()
 }
 
+// O estado do relógio para quem precisa olhar sem pedir à tela (a atualização só reinicia com ele parado).
+let lerOEstadoDoRelogio: () => EstadoDoRelogio | null = () => null
+export function estadoDoRelogioAgora(): EstadoDoRelogio | null {
+  return lerOEstadoDoRelogio()
+}
+
 export function registrarORelogio(): void {
   const sessoes = new RastreadorDeSessoes()
   const tempos = new RastreadorDeTempos()
@@ -152,6 +158,7 @@ export function registrarORelogio(): void {
     }
   })
   relogio.iniciar()
+  lerOEstadoDoRelogio = () => relogio.estadoAtual()
   reiniciarODiaDoRelogio = async () => {
     // Encerrar o dia com um foco em aberto: guarda o que faltava para perguntar amanhã.
     const foco = focoEmAberto(relogio.estadoAtual(), Date.now())
