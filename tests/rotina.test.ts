@@ -191,6 +191,7 @@ function tarefa(arquivo: string, rotina: Tarefa['rotina'], parcial: Partial<Tare
     adiadaAte: null,
     rotina,
     chamado: null,
+    atividade: null,
     ...parcial
   }
 }

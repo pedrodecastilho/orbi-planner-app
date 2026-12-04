@@ -74,6 +74,8 @@ export interface Tarefa {
   rotina: { item: string; data: string | null; ordem: number | null } | null
   /** Se a nota é um chamado AMS (fica em Orbi/AMS/Chamados/): os dados dele; senão null. */
   chamado: DadosDoChamado | null
+  /** Se a nota é uma atividade de um chamado: o título do chamado (o link `chamado`) e a posição. */
+  atividade: { chamado: string; ordem: number } | null
 }
 
 /** Os campos de um chamado AMS. Faltando algum, fica null (sem `sla_horas` o chamado é tarefa comum). */
@@ -105,6 +107,8 @@ export interface FilaDeFoco {
   mudanca: Mudanca | null
   /** Se a tarefa de agora é da rotina: a posição dela entre os itens do dia ("2 de 4"). */
   rotina: { posicao: number; total: number } | null
+  /** Se a tarefa de agora é atividade de um chamado: os dados do chamado e a posição ("2 de 5"). */
+  atividade: { chamado: DadosDoChamado; posicao: number; total: number } | null
   atual: Tarefa | null
   proxima: Tarefa | null
   /** Quantas tarefas ainda não concluídas. */
@@ -146,11 +150,31 @@ export interface PedidoDeCaptura {
   chamado?: DadosDoChamado
 }
 
+/** Um chamado com as atividades que ele já tem (na ordem), para a tela de atividades. */
+export interface AtividadesDoChamado {
+  chamado: Tarefa
+  atividades: Tarefa[]
+}
+
+/** Uma atividade nova: título e quantos pomodoros ela deve levar. */
+export interface NovaAtividade {
+  titulo: string
+  pomodoros: number
+}
+
+export type ResultadoDeAtividades = { ok: true; criadas: number } | { ok: false; erro: string }
+
 export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
 
 /** Resultado de mudar o status de uma tarefa (concluir ou desfazer). */
 export type ResultadoDeStatus =
-  { ok: true; statusAnterior: StatusTarefa } | { ok: false; erro: string }
+  | {
+      ok: true
+      statusAnterior: StatusTarefa
+      /** Concluir a última atividade conclui o chamado: o título dele. */
+      chamadoConcluido?: string
+    }
+  | { ok: false; erro: string }
 
 /** O que a tela manda ao editar uma tarefa. */
 export interface PedidoDeEdicao {

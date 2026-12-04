@@ -29,6 +29,7 @@ describe('status bloqueada e aguardando', () => {
       adiadaAte: null,
       rotina: null,
       chamado: null,
+      atividade: null,
       id: null
     }
     const t = (titulo: string, status: StatusTarefa): Tarefa => ({

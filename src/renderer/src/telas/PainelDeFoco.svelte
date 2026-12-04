@@ -55,14 +55,11 @@
   onMount(() => {
     void window.api.lerConfiguracoes().then((c) => (atendimento = atendimentoDaConfiguracao(c)))
   })
+  // O SLA é do chamado: a atividade mostra o do chamado dela.
+  const dadosDoSla = $derived(fila?.atual?.chamado ?? fila?.atividade?.chamado ?? null)
   const sla = $derived(
-    fila?.atual?.chamado
-      ? situacaoDoSla(
-          fila.atual.chamado.abertoEm,
-          fila.atual.chamado.slaHoras,
-          atendimento,
-          new Date(agoraMs)
-        )
+    dadosDoSla
+      ? situacaoDoSla(dadosDoSla.abertoEm, dadosDoSla.slaHoras, atendimento, new Date(agoraMs))
       : null
   )
 
@@ -76,7 +73,7 @@
       <p class="o-context">
         {segurado && relogio?.fase === 'foco'
           ? contextoDoFocoPausado(relogio)
-          : linhaDeContexto(fila.atual, fila.rotina)}
+          : linhaDeContexto(fila.atual, fila.rotina, fila.atividade)}
       </p>
       {#if relogio}
         <Anel
@@ -132,7 +129,7 @@
           </svg>
         </button>
       </div>
-      {#if sla || prazo || estimativa || fila.atual.prioridade === 'alta'}
+      {#if sla || fila.atividade || prazo || estimativa || fila.atual.prioridade === 'alta'}
         <div class="o-chips">
           {#if sla}
             <span
@@ -142,6 +139,11 @@
               class:o-chip--focus={sla.nivel === 'normal'}
             >
               {sla.texto}
+            </span>
+          {/if}
+          {#if fila.atividade}
+            <span class="o-chip">
+              Atividade {fila.atividade.posicao} de {fila.atividade.total}
             </span>
           {/if}
           {#if prazo}

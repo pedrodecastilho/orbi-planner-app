@@ -19,9 +19,11 @@
     tarefa: Tarefa
     aoSalvar: (tarefa: Tarefa) => void
     aoAdiar: (anterior: string | null) => void
+    /** Abre a tela de atividades (só para chamados). */
+    aoAbrirAtividades?: () => void
     aoFechar: () => void
   }
-  let { tarefa, aoSalvar, aoAdiar, aoFechar }: Props = $props()
+  let { tarefa, aoSalvar, aoAdiar, aoAbrirAtividades, aoFechar }: Props = $props()
 
   // A edição começa com os valores atuais da tarefa.
   // svelte-ignore state_referenced_locally
@@ -279,6 +281,11 @@
       Deixar para amanhã
     </button>
     <button type="button" class="link" onclick={abrirNoObsidian}>Abrir no Obsidian</button>
+    {#if tarefa.chamado && aoAbrirAtividades}
+      <button type="button" class="link" onclick={aoAbrirAtividades} disabled={ocupado}>
+        Atividades
+      </button>
+    {/if}
   </div>
 
   <div class="acoes">

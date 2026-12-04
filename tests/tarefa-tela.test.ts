@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Tarefa } from '../src/shared/tipos'
-import { descreverPrazo, linhaDeContexto } from '../src/renderer/src/tarefa'
+import { descreverPrazo, linhaDeContexto, minutosDeFoco } from '../src/renderer/src/tarefa'
 
 const agora = new Date(2026, 10, 19, 12, 0, 0)
 
@@ -36,12 +36,36 @@ describe('linhaDeContexto', () => {
     estimativa: null,
     adiadaAte: null,
     rotina: null,
-    chamado: null
+    chamado: null,
+    atividade: null
   }
   it('só "Agora" sem projeto', () => {
     expect(linhaDeContexto(base)).toBe('Agora')
   })
   it('com projeto', () => {
     expect(linhaDeContexto({ ...base, projeto: 'AMS Cliente X' })).toBe('Agora · AMS Cliente X')
+  })
+})
+
+describe('atividades de chamado na tela', () => {
+  const base = { projeto: 'AMS' } as Tarefa
+  it('a linha de contexto leva projeto, cliente e ID do chamado', () => {
+    const atividade = {
+      chamado: { id: 'INC-4821', cliente: 'ACME', abertoEm: null, slaHoras: 4 },
+      posicao: 2,
+      total: 5
+    }
+    expect(linhaDeContexto(base, null, atividade)).toBe('Agora · AMS · ACME · INC-4821')
+    expect(
+      linhaDeContexto({ ...base, projeto: null }, null, {
+        ...atividade,
+        chamado: { ...atividade.chamado, cliente: null }
+      })
+    ).toBe('Agora · INC-4821')
+  })
+  it('minutos de foco: pomodoros com pausa curta entre eles', () => {
+    expect(minutosDeFoco(0, 25, 5)).toBe(0)
+    expect(minutosDeFoco(1, 25, 5)).toBe(25)
+    expect(minutosDeFoco(8, 25, 5)).toBe(235)
   })
 })

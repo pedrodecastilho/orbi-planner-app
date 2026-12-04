@@ -35,6 +35,8 @@ export interface NovaTarefa {
   projeto?: string | null
   /** Se vier, a nota é um chamado AMS e vai para Orbi/AMS/Chamados/ (sem `abertoEm`, vale agora). */
   chamado?: DadosDoChamado
+  /** Se vier, a nota é atividade de um chamado: o título da nota do chamado e a posição dela. */
+  atividade?: { chamado: string; ordem: number }
 }
 
 const NOMES_RESERVADOS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
@@ -85,6 +87,12 @@ export function montarNota(id: string, nova: NovaTarefa): string {
   }
   linhas.push('pomodoros: 0')
   if (nova.chamado) linhas.push(...linhasDoChamado(nova.chamado))
+  if (nova.atividade) {
+    linhas.push(
+      `chamado: ${JSON.stringify(`[[${nova.atividade.chamado}]]`)}`,
+      `chamado_ordem: ${nova.atividade.ordem}`
+    )
+  }
   linhas.push('---', '')
   return linhas.join('\n')
 }

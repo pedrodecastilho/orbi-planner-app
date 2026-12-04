@@ -14,6 +14,7 @@
   import Resumo from './Resumo.svelte'
   import Configuracoes from './Configuracoes.svelte'
   import Projetos from './Projetos.svelte'
+  import Atividades from './Atividades.svelte'
   import Compacta from './Compacta.svelte'
   import Confirmar from './Confirmar.svelte'
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
@@ -161,6 +162,8 @@
   let resumindo = $state(false)
   let configurando = $state(false)
   let vendoProjetos = $state(false)
+  // O chamado cujas atividades estão na tela (dividir a resolução em atividades).
+  let atividadesDe = $state<Tarefa | null>(null)
   // Pergunta rápida por cima da tela ("Interromper o foco?", "Finalizar lanche?").
   interface Pergunta {
     pergunta: string
@@ -180,6 +183,7 @@
       resumindo ||
       configurando ||
       vendoProjetos ||
+      atividadesDe !== null ||
       perguntando !== null
   )
 
@@ -701,6 +705,20 @@
   <TarefaRemovida tarefa={removida} aoSeguir={seguirDaRemovida} aoRestaurar={restaurarRemovida} />
 {:else if resumindo}
   <Resumo aoVoltar={fecharOResumo} />
+{:else if atividadesDe}
+  <Atividades
+    chamado={atividadesDe}
+    aoVoltar={(criadas) => {
+      atividadesDe = null
+      if (criadas > 0) {
+        mostrarAviso(
+          { texto: `${criadas} ${criadas === 1 ? 'atividade criada' : 'atividades criadas'}.` },
+          6
+        )
+      }
+      void atualizarFila()
+    }}
+  />
 {:else if vendoProjetos}
   <Projetos
     aoVoltar={() => {
@@ -812,6 +830,10 @@
       tarefa={emEdicao}
       aoSalvar={aoEditar}
       aoAdiar={(anterior) => aoAdiar(emEdicao, anterior)}
+      aoAbrirAtividades={() => {
+        editando = false
+        atividadesDe = emEdicao
+      }}
       aoFechar={() => (editando = false)}
     />
   {/if}

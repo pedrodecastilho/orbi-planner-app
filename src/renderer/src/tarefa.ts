@@ -1,6 +1,6 @@
 // Textos da tarefa na tela. Fica separado dos componentes para ser testado sem abrir o app.
 
-import type { Tarefa } from '../../shared/tipos'
+import type { FilaDeFoco, Tarefa } from '../../shared/tipos'
 
 function dataLocal(quando: Date): string {
   const dois = (n: number): string => String(n).padStart(2, '0')
@@ -37,11 +37,23 @@ export function descreverPrazo(prazo: string | null, agora: Date): EtiquetaDePra
  */
 export function linhaDeContexto(
   tarefa: Tarefa,
-  rotina: { posicao: number; total: number } | null = null
+  rotina: { posicao: number; total: number } | null = null,
+  /** Se a tarefa é atividade de um chamado: o chamado dela (cliente e ID entram na linha). */
+  atividade: FilaDeFoco['atividade'] = null
 ): string {
   if (rotina) return `Rotina · ${rotina.posicao} de ${rotina.total}`
+  if (atividade) {
+    return ['Agora', tarefa.projeto, atividade.chamado.cliente, atividade.chamado.id]
+      .filter(Boolean)
+      .join(' · ')
+  }
   // Projeto e cliente do chamado, quando houver: "Agora · AMS · ACME".
   return ['Agora', tarefa.projeto, tarefa.chamado?.cliente].filter(Boolean).join(' · ')
+}
+
+/** Minutos de foco para `pomodoros` pomodoros seguidos: cada um dura o foco, com pausa curta entre eles. */
+export function minutosDeFoco(pomodoros: number, focoMin: number, pausaMin: number): number {
+  return pomodoros <= 0 ? 0 : pomodoros * focoMin + (pomodoros - 1) * pausaMin
 }
 
 /** "2 de 4 pomodoros" (feitos de estimados); null se a tarefa não tem estimativa. */
