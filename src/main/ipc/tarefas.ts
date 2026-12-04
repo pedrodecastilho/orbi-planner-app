@@ -18,6 +18,7 @@ import {
   type StatusTarefa
 } from '../../shared/tipos'
 import { atendimentoDaConfiguracao } from '../../shared/sla'
+import { conferirChamado } from '../cofre/chamados'
 import { lerCofreEscolhido } from '../configuracao'
 import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/tarefas'
 import { mudarStatusDaTarefa } from '../cofre/status'
@@ -228,6 +229,8 @@ export function registrarAsTarefas(): void {
     ) {
       return { ok: false, erro: 'Pedido de edição inválido.' }
     }
+    const chamado = p.chamado === undefined ? undefined : conferirChamado(p.chamado)
+    if (chamado && !chamado.ok) return chamado
     const cofre = lerCofreEscolhido(app.getPath('userData'))
     if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
     await executarBackup(false)
@@ -236,7 +239,8 @@ export function registrarAsTarefas(): void {
       prioridade: p.prioridade ?? null,
       prazo: p.prazo ?? null,
       estimativa: p.estimativa ?? null,
-      projeto: p.projeto
+      projeto: p.projeto,
+      chamado: chamado?.chamado
     })
   })
 
@@ -288,6 +292,8 @@ export function registrarAsTarefas(): void {
       ) {
         return { ok: false, erro: 'Pedido de captura inválido.' }
       }
+      const chamado = p.chamado === undefined ? undefined : conferirChamado(p.chamado, true)
+      if (chamado && !chamado.ok) return chamado
       const cofre = lerCofreEscolhido(app.getPath('userData'))
       if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
 
@@ -303,7 +309,8 @@ export function registrarAsTarefas(): void {
             prioridade: p.prioridade,
             prazo,
             estimativa: p.estimativa ?? null,
-            projeto: p.projeto ?? null
+            projeto: p.projeto ?? null,
+            chamado: chamado?.chamado
           },
           agora
         )

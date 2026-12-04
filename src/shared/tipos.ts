@@ -142,6 +142,8 @@ export interface PedidoDeCaptura {
   estimativa: number | null
   /** Nome de um projeto ativo ou null (sem projeto). */
   projeto?: string | null
+  /** Se vier, a nota é criada como chamado AMS (em Orbi/AMS/Chamados/). */
+  chamado?: DadosDoChamado
 }
 
 export type ResultadoDaCaptura = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }
@@ -161,6 +163,8 @@ export interface PedidoDeEdicao {
   estimativa: number | null
   /** Nome do projeto, null para tirar, ou ausente para deixar como está. */
   projeto?: string | null
+  /** Os campos do chamado (só vale para notas de chamado); ausente deixa como está. */
+  chamado?: DadosDoChamado
 }
 
 export type ResultadoDaEdicao = { ok: true; tarefa: Tarefa } | { ok: false; erro: string }

@@ -20,9 +20,22 @@
   // Projeto: lista dos ativos; vazio = sem projeto. O campo só aparece se existir algum projeto.
   let projetos = $state<Projeto[]>([])
   let projeto = $state('')
+  // Chamado AMS: liga os campos do chamado. O SLA (em horas para resolver) é obrigatório.
+  let ehChamado = $state(false)
+  let idDoChamado = $state('')
+  let cliente = $state('')
+  let slaHoras = $state('')
+  let abertoEm = $state(agoraParaCampo())
   let erro = $state<string | null>(null)
   let salvando = $state(false)
   let campo: HTMLInputElement
+
+  /** "2026-12-03T16:30": o formato do campo de data e hora, na hora local. */
+  function agoraParaCampo(): string {
+    const d = new Date()
+    const p = (n: number): string => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
 
   onMount(() => {
     campo.focus()
@@ -41,6 +54,10 @@
       campo.focus()
       return
     }
+    if (ehChamado && String(slaHoras ?? '').trim() === '') {
+      erro = 'Informe o SLA em horas.'
+      return
+    }
     salvando = true
     erro = null
     const resultado = await window.api.capturarTarefa({
@@ -48,7 +65,15 @@
       prioridade: prioridadeAlta ? 'alta' : null,
       prazo,
       estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa),
-      projeto: projeto === '' ? null : projeto
+      projeto: projeto === '' ? null : projeto,
+      chamado: ehChamado
+        ? {
+            id: idDoChamado.trim() === '' ? null : idDoChamado,
+            cliente: cliente.trim() === '' ? null : cliente,
+            abertoEm: abertoEm === '' ? null : abertoEm,
+            slaHoras: Number(String(slaHoras).replace(',', '.'))
+          }
+        : undefined
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -128,7 +153,65 @@
     >
       Prazo: amanhã
     </button>
+    <button
+      type="button"
+      class="o-chip etiqueta"
+      class:o-chip--focus={ehChamado}
+      aria-pressed={ehChamado}
+      onclick={() => (ehChamado = !ehChamado)}
+    >
+      Chamado AMS
+    </button>
   </div>
+
+  {#if ehChamado}
+    <div class="o-field campo">
+      <label class="o-field__hint" for="captura-chamado">Chamado (ID)</label>
+      <input
+        id="captura-chamado"
+        bind:value={idDoChamado}
+        class="o-field__input entrada"
+        type="text"
+        maxlength="60"
+        placeholder="INC-4821"
+        autocomplete="off"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="captura-cliente">Cliente</label>
+      <input
+        id="captura-cliente"
+        bind:value={cliente}
+        class="o-field__input entrada"
+        type="text"
+        maxlength="100"
+        placeholder="ACME"
+        autocomplete="off"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="captura-sla">SLA (horas para resolver)</label>
+      <input
+        id="captura-sla"
+        bind:value={slaHoras}
+        class="o-field__input entrada"
+        type="number"
+        min="0.5"
+        max="999"
+        step="0.5"
+        placeholder="4"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="captura-aberto">Aberto em</label>
+      <input
+        id="captura-aberto"
+        bind:value={abertoEm}
+        class="o-field__input entrada"
+        type="datetime-local"
+      />
+    </div>
+  {/if}
 
   <div class="o-field campo">
     <label class="o-field__hint" for="captura-estimativa">Estimativa (pomodoros)</label>
@@ -175,6 +258,9 @@
   .popup {
     position: fixed;
     top: var(--space-8);
+    /* Com os campos do chamado a janela é curta: o popup rola em vez de cortar. */
+    max-height: calc(100vh - var(--space-8) - var(--space-4));
+    overflow-y: auto;
   }
   .campo {
     width: 100%;

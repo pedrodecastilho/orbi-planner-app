@@ -106,3 +106,60 @@ export function atendimentoDaConfiguracao(
   }
   return { inicioMin: inicio, fimMin: fim, fimDeSemana: c.atendimentoFimDeSemana }
 }
+
+export interface SituacaoDoSla {
+  texto: string
+  /** normal: tem tempo; atencao: falta menos de 1 h; vencido: já passou. */
+  nivel: 'normal' | 'atencao' | 'vencido'
+}
+
+function duracao(minutos: number): string {
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+/**
+ * O que a etiqueta do foco diz. O que falta é medido em tempo de atendimento (fora do horário o
+ * relógio não anda); o atraso também, para casar com o jeito de contar o SLA.
+ */
+export function situacaoDoSla(
+  abertoEm: string | null,
+  slaHoras: number | null,
+  atendimento: Atendimento,
+  agora: Date
+): SituacaoDoSla | null {
+  if (abertoEm === null || slaHoras === null) return null
+  const aberto = lerDataEHora(abertoEm)
+  if (aberto === null) return null
+  const vence = vencimentoDoSla(aberto, slaHoras, atendimento)
+  const resto = minutosDeAtendimentoEntre(agora, vence, atendimento)
+  if (agora.getTime() >= vence.getTime()) {
+    const atraso = Math.max(1, minutosDeAtendimentoEntre(vence, agora, atendimento))
+    return { texto: `SLA vencido há ${duracao(atraso)}`, nivel: 'vencido' }
+  }
+  const minutos = Math.max(1, resto)
+  return {
+    texto: `SLA vence em ${duracao(minutos)}`,
+    nivel: minutos < 60 ? 'atencao' : 'normal'
+  }
+}
+
+const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
+function doisDigitos(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/** "sex 04/12, 10:30". */
+export function descreverVencimento(d: Date): string {
+  return `${DIAS_CURTOS[d.getDay()]} ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}, ${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
+}
+
+/** "conta só 08:00 às 18:00, seg a sex". */
+export function descreverAtendimento(a: Atendimento): string {
+  const hora = (min: number): string =>
+    `${doisDigitos(Math.floor(min / 60))}:${doisDigitos(min % 60)}`
+  return `conta só ${hora(a.inicioMin)} às ${hora(a.fimMin)}, ${a.fimDeSemana ? 'todos os dias' : 'seg a sex'}`
+}
