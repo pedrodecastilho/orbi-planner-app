@@ -22,9 +22,17 @@ import {
   valeNoDia,
   type ItemDaRotina
 } from '../src/main/cofre/rotina'
-import { lerTarefas, montarFilaDeFoco, ordenarFila } from '../src/main/cofre/tarefas'
+import {
+  lerTarefaDoTexto,
+  lerTarefas,
+  montarFilaDeFoco,
+  ordenarFila
+} from '../src/main/cofre/tarefas'
 import { mudarStatusDaTarefa } from '../src/main/cofre/status'
 import { editarTarefa } from '../src/main/cofre/edicao'
+import { separarHoraDoItem } from '../src/main/cofre/rotina'
+import { ControleDosAvisosDaRotina, itensComHoraPendentes } from '../src/main/lembretes/rotina'
+import { descreverHoraDaRotina } from '../src/renderer/src/tarefa'
 
 const texto = (...linhas: string[]): string => linhas.join('\n')
 const textos = (itens: ItemDaRotina[]): string[] => itens.map((i) => i.texto)
@@ -138,13 +146,26 @@ describe('lerItensDaRotina: frequências', () => {
 })
 
 describe('valeNoDia', () => {
-  const diaria: ItemDaRotina = { texto: 'D', frequencia: 'diaria', diasDaSemana: [], diaDoMes: 1 }
-  const sexta: ItemDaRotina = { texto: 'S', frequencia: 'semanal', diasDaSemana: [5], diaDoMes: 1 }
+  const diaria: ItemDaRotina = {
+    texto: 'D',
+    frequencia: 'diaria',
+    diasDaSemana: [],
+    diaDoMes: 1,
+    hora: null
+  }
+  const sexta: ItemDaRotina = {
+    texto: 'S',
+    frequencia: 'semanal',
+    diasDaSemana: [5],
+    diaDoMes: 1,
+    hora: null
+  }
   const mensal = (dia: number | 'ultimo'): ItemDaRotina => ({
     texto: 'M',
     frequencia: 'mensal',
     diasDaSemana: [],
-    diaDoMes: dia
+    diaDoMes: dia,
+    hora: null
   })
 
   it('a diária vale sempre', () => {
@@ -174,7 +195,7 @@ describe('valeNoDia', () => {
 })
 
 function item(texto: string, parcial: Partial<ItemDaRotina> = {}): ItemDaRotina {
-  return { texto, frequencia: 'diaria', diasDaSemana: [], diaDoMes: 1, ...parcial }
+  return { texto, frequencia: 'diaria', diasDaSemana: [], diaDoMes: 1, hora: null, ...parcial }
 }
 
 function tarefa(arquivo: string, rotina: Tarefa['rotina'], parcial: Partial<Tarefa> = {}): Tarefa {
@@ -201,22 +222,26 @@ describe('planejarRotina', () => {
 
   it('cria uma nota em Rotinas para cada item do dia que ainda não tem', () => {
     expect(planejarRotina([item('A'), item('B')], [], hoje)).toEqual([
-      { tipo: 'criar', item: 'A', ordem: 0, arquivo: 'A.md' },
-      { tipo: 'criar', item: 'B', ordem: 1, arquivo: 'B.md' }
+      { tipo: 'criar', item: 'A', ordem: 0, arquivo: 'A.md', hora: null },
+      { tipo: 'criar', item: 'B', ordem: 1, arquivo: 'B.md', hora: null }
     ])
   })
 
   it('não repete o trabalho: nota de hoje com a ordem certa não gera ação', () => {
-    const feitas = [tarefa('Rotinas/A.md', { item: 'A', data: hoje, ordem: 0 })]
+    const feitas = [tarefa('Rotinas/A.md', { item: 'A', data: hoje, ordem: 0, hora: null })]
     expect(planejarRotina([item('A')], feitas, hoje)).toEqual([])
   })
 
   it('reinicia a nota de um dia anterior', () => {
     const ontem = [
-      tarefa('Rotinas/A.md', { item: 'A', data: '2026-11-19', ordem: 0 }, { status: 'concluida' })
+      tarefa(
+        'Rotinas/A.md',
+        { item: 'A', data: '2026-11-19', ordem: 0, hora: null },
+        { status: 'concluida' }
+      )
     ]
     expect(planejarRotina([item('A')], ontem, hoje)).toEqual([
-      { tipo: 'reiniciar', arquivo: 'Rotinas/A.md', ordem: 0 }
+      { tipo: 'reiniciar', arquivo: 'Rotinas/A.md', ordem: 0, hora: null }
     ])
   })
 
@@ -224,36 +249,45 @@ describe('planejarRotina', () => {
     const semanal = item('Relatório', { frequencia: 'semanal', diasDaSemana: [5] })
     expect(planejarRotina([semanal], [], '2026-11-19')).toEqual([])
     const antiga = [
-      tarefa('Rotinas/Relatório.md', { item: 'Relatório', data: '2026-11-13', ordem: 0 })
+      tarefa('Rotinas/Relatório.md', {
+        item: 'Relatório',
+        data: '2026-11-13',
+        ordem: 0,
+        hora: null
+      })
     ]
     expect(planejarRotina([semanal], antiga, '2026-11-19')).toEqual([])
     expect(planejarRotina([semanal], antiga, '2026-11-20')).toEqual([
-      { tipo: 'reiniciar', arquivo: 'Rotinas/Relatório.md', ordem: 0 }
+      { tipo: 'reiniciar', arquivo: 'Rotinas/Relatório.md', ordem: 0, hora: null }
     ])
   })
 
   it('só reordena quando a ordem do Rotina.md mudou no meio do dia', () => {
-    const t = [tarefa('Rotinas/A.md', { item: 'A', data: hoje, ordem: 0 })]
+    const t = [tarefa('Rotinas/A.md', { item: 'A', data: hoje, ordem: 0, hora: null })]
     expect(planejarRotina([item('B'), item('A')], t, hoje)).toEqual([
-      { tipo: 'criar', item: 'B', ordem: 0, arquivo: 'B.md' },
+      { tipo: 'criar', item: 'B', ordem: 0, arquivo: 'B.md', hora: null },
       { tipo: 'reordenar', arquivo: 'Rotinas/A.md', ordem: 1 }
     ])
   })
 
   it('o item que saiu do Rotina.md vira tarefa comum', () => {
-    const t = [tarefa('Rotinas/Velho.md', { item: 'Velho', data: hoje, ordem: 0 })]
+    const t = [tarefa('Rotinas/Velho.md', { item: 'Velho', data: hoje, ordem: 0, hora: null })]
     expect(planejarRotina([], t, hoje)).toEqual([
       { tipo: 'converter', arquivo: 'Rotinas/Velho.md' }
     ])
   })
 
   it('reconhece o item mesmo com maiúsculas diferentes', () => {
-    const t = [tarefa('Rotinas/Ler e-mails.md', { item: 'Ler E-mails', data: hoje, ordem: 0 })]
+    const t = [
+      tarefa('Rotinas/Ler e-mails.md', { item: 'Ler E-mails', data: hoje, ordem: 0, hora: null })
+    ]
     expect(planejarRotina([item('ler e-mails')], t, hoje)).toEqual([])
   })
 
   it('nota da rotina que ainda está em Tarefas (versão antiga) é movida para Rotinas', () => {
-    const antiga = [tarefa('Ler e-mails.md', { item: 'Ler e-mails', data: '2026-11-19', ordem: 0 })]
+    const antiga = [
+      tarefa('Ler e-mails.md', { item: 'Ler e-mails', data: '2026-11-19', ordem: 0, hora: null })
+    ]
     expect(planejarRotina([item('Ler e-mails')], antiga, hoje)).toEqual([
       { tipo: 'mover', arquivo: 'Ler e-mails.md' }
     ])
@@ -262,7 +296,7 @@ describe('planejarRotina', () => {
   it('o nome de uma tarefa comum em Tarefas não atrapalha o nome na pasta Rotinas', () => {
     const comum = [tarefa('Ler e-mails.md', null)]
     expect(planejarRotina([item('Ler e-mails')], comum, hoje)).toEqual([
-      { tipo: 'criar', item: 'Ler e-mails', ordem: 0, arquivo: 'Ler e-mails.md' }
+      { tipo: 'criar', item: 'Ler e-mails', ordem: 0, arquivo: 'Ler e-mails.md', hora: null }
     ])
   })
 
@@ -282,9 +316,9 @@ describe('ordenarFila com a rotina', () => {
   it('a rotina vem na frente, na ordem do Rotina.md, antes das outras', () => {
     const fila = ordenarFila([
       tarefa('Urgente.md', null, { prioridade: 'alta' }),
-      tarefa('Rotinas/R2.md', { item: 'R2', data: '2026-11-20', ordem: 1 }),
+      tarefa('Rotinas/R2.md', { item: 'R2', data: '2026-11-20', ordem: 1, hora: null }),
       tarefa('Fazendo.md', null, { status: 'fazendo' }),
-      tarefa('Rotinas/R1.md', { item: 'R1', data: '2026-11-20', ordem: 0 })
+      tarefa('Rotinas/R1.md', { item: 'R1', data: '2026-11-20', ordem: 0, hora: null })
     ])
     expect(fila.map((t) => t.arquivo)).toEqual([
       'Rotinas/R1.md',
@@ -597,17 +631,20 @@ describe('itens da rotina do dia (lista do bloco da Rotina da manhã)', () => {
         tarefa('Rotinas/B.md', 'Responder mensagens', 'pendente', {
           item: 'B',
           data: '2026-11-30',
-          ordem: 1
+          ordem: 1,
+          hora: null
         }),
         tarefa('Rotinas/A.md', 'Ler e-mails', 'concluida', {
           item: 'A',
           data: '2026-11-30',
-          ordem: 0
+          ordem: 0,
+          hora: null
         }),
         tarefa('Rotinas/C.md', 'Fechar o mês', 'pendente', {
           item: 'C',
           data: '2026-11-27',
-          ordem: 2
+          ordem: 2,
+          hora: null
         }),
         tarefa('Tarefas/D.md', 'Tarefa comum', 'pendente', null)
       ],
@@ -621,5 +658,127 @@ describe('itens da rotina do dia (lista do bloco da Rotina da manhã)', () => {
 
   it('sem rotina hoje, a lista é vazia', () => {
     expect(itensDaRotinaDoDia([], '2026-11-30')).toEqual([])
+  })
+})
+
+describe('rotina com horário', () => {
+  it('separa a hora no fim ("às 9:00") ou no começo ("09:00 ")', () => {
+    expect(separarHoraDoItem('Ler e-mails às 9:00')).toEqual({
+      titulo: 'Ler e-mails',
+      hora: '09:00'
+    })
+    expect(separarHoraDoItem('09:30 Ler e-mails')).toEqual({ titulo: 'Ler e-mails', hora: '09:30' })
+    expect(separarHoraDoItem('Reunião às 14:05')).toEqual({ titulo: 'Reunião', hora: '14:05' })
+  })
+  it('hora inválida ou sem título deixa o texto como está', () => {
+    for (const t of [
+      'Ler às 25:00',
+      'Ler às 9:60',
+      '9h Ler',
+      'Ler às 9',
+      'Ler e-mails',
+      '09:00',
+      'Ler 9:00'
+    ]) {
+      expect(separarHoraDoItem(t)).toEqual({ titulo: t, hora: null })
+    }
+  })
+  it('o Rotina.md lê a hora e tira do título', () => {
+    const itens = lerItensDaRotina('- [ ] Ler e-mails às 9:00\n- [ ] Revisar agenda\n')
+    expect(itens.map((i) => [i.texto, i.hora])).toEqual([
+      ['Ler e-mails', '09:00'],
+      ['Revisar agenda', null]
+    ])
+  })
+  it('a nota é criada com rotina_hora; mudar a hora no Rotina.md atualiza a nota; tirar remove', () => {
+    const cofre = mkdtempSync(join(tmpdir(), 'orbi-rotina-hora-'))
+    try {
+      prepararCofre(cofre)
+      const arq = join(cofre, 'Orbi', 'Rotina.md')
+      const nota = join(cofre, 'Orbi', 'Rotinas', 'Ler e-mails.md')
+      const sexta = new Date(2026, 10, 20, 8, 0, 0)
+      writeFileSync(arq, '- [ ] Ler e-mails às 9:00\n')
+      prepararRotinaDoDia(cofre, sexta)
+      expect(readFileSync(nota, 'utf8')).toContain('rotina_hora: "09:00"')
+      expect(lerTarefas(cofre).tarefas[0].rotina?.hora).toBe('09:00')
+      writeFileSync(arq, '- [ ] Ler e-mails às 10:30\n')
+      prepararRotinaDoDia(cofre, sexta)
+      expect(readFileSync(nota, 'utf8')).toContain('rotina_hora: "10:30"')
+      writeFileSync(arq, '- [ ] Ler e-mails\n')
+      prepararRotinaDoDia(cofre, sexta)
+      expect(readFileSync(nota, 'utf8')).not.toContain('rotina_hora')
+      // rodar de novo não muda nada
+      expect(rotinaPrecisaDeTrabalho(cofre, '2026-11-20')).toBe(false)
+    } finally {
+      rmSync(cofre, { recursive: true, force: true })
+    }
+  })
+  it('nota antiga, sem rotina_hora, lê como sem hora e ganha a hora quando o item passa a ter', () => {
+    const cofre = mkdtempSync(join(tmpdir(), 'orbi-rotina-hora-'))
+    try {
+      prepararCofre(cofre)
+      const arq = join(cofre, 'Orbi', 'Rotina.md')
+      writeFileSync(arq, '- [ ] Ler e-mails\n')
+      const sexta = new Date(2026, 10, 20, 8, 0, 0)
+      prepararRotinaDoDia(cofre, sexta)
+      expect(lerTarefas(cofre).tarefas[0].rotina?.hora).toBeNull()
+      writeFileSync(arq, '- [ ] 08:15 Ler e-mails\n')
+      prepararRotinaDoDia(cofre, sexta)
+      expect(lerTarefas(cofre).tarefas[0].rotina?.hora).toBe('08:15')
+    } finally {
+      rmSync(cofre, { recursive: true, force: true })
+    }
+  })
+  it('rotina_hora estranho na nota vira sem hora', () => {
+    const l = lerTarefaDoTexto('Rotinas/X.md', '---\nrotina: X\nrotina_hora: "amanhã"\n---\n')
+    expect('tarefa' in l && l.tarefa.rotina?.hora).toBeNull()
+  })
+})
+
+describe('aviso da hora da rotina', () => {
+  const itens = [{ titulo: 'Ler e-mails', horaMin: 9 * 60 }]
+  const em = (h: number, m: number): Date => new Date(2026, 10, 20, h, m)
+  it('avisa uma vez, na hora, e não antes', () => {
+    const c = new ControleDosAvisosDaRotina()
+    expect(c.verificar(itens, em(8, 59))).toEqual([])
+    expect(c.verificar(itens, em(9, 0))).toEqual([{ titulo: 'Ler e-mails', hora: '09:00' }])
+    expect(c.verificar(itens, em(9, 1))).toEqual([])
+  })
+  it('abrir o Orbi muito depois da hora não avisa (passou)', () => {
+    const c = new ControleDosAvisosDaRotina()
+    expect(c.verificar(itens, em(9, 16))).toEqual([])
+    expect(c.verificar(itens, em(9, 17))).toEqual([])
+  })
+  it('no dia seguinte avisa de novo', () => {
+    const c = new ControleDosAvisosDaRotina()
+    c.verificar(itens, em(9, 0))
+    expect(c.verificar(itens, new Date(2026, 10, 21, 9, 0))).toHaveLength(1)
+  })
+  it('só entram itens de hoje, com hora e ainda por fazer', () => {
+    const t = (status: Tarefa['status'], data: string, hora: string | null): Tarefa =>
+      tarefa('Rotinas/A.md', { item: 'A', data, ordem: 0, hora }, { status })
+    const r = itensComHoraPendentes(
+      [
+        t('pendente', '2026-11-20', '09:00'),
+        t('fazendo', '2026-11-20', '10:00'),
+        t('concluida', '2026-11-20', '11:00'),
+        t('pendente', '2026-11-19', '12:00'),
+        t('pendente', '2026-11-20', null)
+      ],
+      '2026-11-20'
+    )
+    expect(r.map((i) => i.horaMin)).toEqual([540, 600])
+  })
+  it('a etiqueta do foco: às antes da hora, desde depois (âmbar)', () => {
+    expect(descreverHoraDaRotina('09:00', em(8, 0))).toEqual({ texto: 'às 9:00', atrasado: false })
+    expect(descreverHoraDaRotina('09:00', em(9, 0))).toEqual({
+      texto: 'desde 9:00',
+      atrasado: true
+    })
+    expect(descreverHoraDaRotina('14:05', em(15, 0))).toEqual({
+      texto: 'desde 14:05',
+      atrasado: true
+    })
+    expect(descreverHoraDaRotina(null, em(9, 0))).toBeNull()
   })
 })

@@ -10,6 +10,9 @@ import { lerConfiguracoes } from '../cofre/configuracoes'
 import { diaJaEncerrado } from '../cofre/fimDoDia'
 import { lerLembretesDoCofre } from '../lembretes/formato'
 import { ControleDeFixos } from '../lembretes/fixos'
+import { ControleDosAvisosDaRotina, itensComHoraPendentes } from '../lembretes/rotina'
+import { lerRotinaDoCofre } from '../cofre/rotina'
+import { lerTarefas } from '../cofre/tarefas'
 import { ControleDoFimDoDia, HORA_DO_FIM_DO_DIA } from '../lembretes/fimDoDia'
 import { minutosDaHora } from '../../shared/configuracoes'
 import {
@@ -25,6 +28,7 @@ import { notificarETocar } from './som'
 export function registrarOsLembretesFixos(): void {
   const fixos = new ControleDeFixos()
   const fimDoDia = new ControleDoFimDoDia()
+  const avisosDaRotina = new ControleDosAvisosDaRotina()
 
   const avisarOFimDoDia = (): void => {
     for (const janela of BrowserWindow.getAllWindows()) {
@@ -70,6 +74,18 @@ export function registrarOsLembretesFixos(): void {
       if (novos.length > 0) mudou = true
     }
     if (mudou) avisarATela()
+
+    // Itens da rotina com hora: avisam na hora marcada (só se o Rotina.md tem algum, para não ler à toa).
+    if (cofre && cofreEstaPronto(cofre) && lerRotinaDoCofre(cofre).some((i) => i.hora !== null)) {
+      const itens = itensComHoraPendentes(lerTarefas(cofre).tarefas, dataComTracos(agora))
+      for (const aviso of avisosDaRotina.verificar(itens, agora)) {
+        void notificarETocar({
+          titulo: `Hora de: ${aviso.titulo}`,
+          texto: `São ${aviso.hora}.`,
+          som: 'lembrete'
+        })
+      }
+    }
 
     const mudouOFim = fimDoDia.expirar(agora)
     const novoFim = fimDoDia.verificar(

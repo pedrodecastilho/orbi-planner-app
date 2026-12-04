@@ -51,6 +51,23 @@ export function linhaDeContexto(
   return ['Agora', tarefa.projeto, tarefa.chamado?.cliente].filter(Boolean).join(' · ')
 }
 
+export interface EtiquetaDeHora {
+  texto: string
+  /** A hora já chegou e o item ainda não foi feito: a etiqueta fica âmbar. */
+  atrasado: boolean
+}
+
+/** "às 9:00" antes da hora; "desde 9:00" (âmbar) depois dela. null se o item não tem hora. */
+export function descreverHoraDaRotina(hora: string | null, agora: Date): EtiquetaDeHora | null {
+  const m = hora === null ? null : /^(\d{1,2}):(\d{2})$/.exec(hora)
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  const texto = `${h}:${m[2]}`
+  const atrasado = agora.getHours() * 60 + agora.getMinutes() >= h * 60 + min
+  return { texto: atrasado ? `desde ${texto}` : `às ${texto}`, atrasado }
+}
+
 /** Minutos de foco para `pomodoros` pomodoros seguidos: cada um dura o foco, com pausa curta entre eles. */
 export function minutosDeFoco(pomodoros: number, focoMin: number, pausaMin: number): number {
   return pomodoros <= 0 ? 0 : pomodoros * focoMin + (pomodoros - 1) * pausaMin
