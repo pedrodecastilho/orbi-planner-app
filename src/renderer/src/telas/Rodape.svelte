@@ -20,6 +20,7 @@
     aoEncerrarODia: () => void
     aoAbrirProjetos: () => void
     aoAbrirKanban: () => void
+    aoAbrirHistorico: () => void
     aoAbrirConfiguracoes: () => void
   }
   let {
@@ -34,6 +35,7 @@
     aoEncerrarODia,
     aoAbrirProjetos,
     aoAbrirKanban,
+    aoAbrirHistorico,
     aoAbrirConfiguracoes
   }: Props = $props()
 </script>
@@ -157,6 +159,30 @@
         <rect vector-effect="non-scaling-stroke" width="18" height="18" x="3" y="3" rx="2" />
         <path vector-effect="non-scaling-stroke" d="M9 3v18" />
         <path vector-effect="non-scaling-stroke" d="M15 3v18" />
+      </svg>
+    </button>
+    <button
+      class="o-icon-button"
+      aria-label="Histórico"
+      title="Histórico"
+      onclick={aoAbrirHistorico}
+    >
+      <svg
+        class="o-icon-sm"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          vector-effect="non-scaling-stroke"
+          d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"
+        />
+        <path vector-effect="non-scaling-stroke" d="M3 3v5h5" />
+        <path vector-effect="non-scaling-stroke" d="M12 7v5l4 2" />
       </svg>
     </button>
     <button
