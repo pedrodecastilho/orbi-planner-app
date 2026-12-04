@@ -37,6 +37,11 @@ export interface Configuracoes {
   semprePorCima: boolean
   /** Para onde a janela cresce ao expandir: a borda do outro lado fica parada. */
   expandirPara: DirecaoDaExpansao
+  /** O horário de atendimento da empresa, "HH:MM": o SLA dos chamados só corre dentro dele. */
+  atendimentoInicio: string
+  atendimentoFim: string
+  /** Sábado e domingo também contam para o SLA. */
+  atendimentoFimDeSemana: boolean
 }
 
 export const PALETAS = [
@@ -97,7 +102,10 @@ export const CONFIGURACOES_PADRAO: Configuracoes = {
   iniciarComWindows: false,
   recolherAoPerderOFoco: true,
   semprePorCima: true,
-  expandirPara: 'cima'
+  expandirPara: 'cima',
+  atendimentoInicio: '08:00',
+  atendimentoFim: '18:00',
+  atendimentoFimDeSemana: false
 }
 
 export const LIMITE_DE_MINUTOS = 240
@@ -197,13 +205,28 @@ export function conferirPedido(
     if (!ehFamiliaDeSom(lido)) return { ok: false, erro: 'Escolha uma das famílias de som.' }
     valor.familiaDeSom = lido
   }
+  for (const campo of ['atendimentoInicio', 'atendimentoFim'] as const) {
+    if (!(campo in p)) continue
+    const min = minutosDaHora(p[campo])
+    if (min === null) return { ok: false, erro: 'A hora precisa ser como 08:00.' }
+    valor[campo] = horaDosMinutos(min)
+  }
+  {
+    // Se o pedido traz os dois, o fim tem de ser depois do início.
+    const ini = minutosDaHora(valor.atendimentoInicio)
+    const fim = minutosDaHora(valor.atendimentoFim)
+    if (ini !== null && fim !== null && fim <= ini) {
+      return { ok: false, erro: 'O fim do atendimento precisa ser depois do início.' }
+    }
+  }
   for (const campo of [
     'somConcluir',
     'somEncerrar',
     'iniciarComWindows',
     'recolherAoPerderOFoco',
     'semprePorCima',
-    'pausaLongaLigada'
+    'pausaLongaLigada',
+    'atendimentoFimDeSemana'
   ] as const) {
     if (!(campo in p)) continue
     const lido = p[campo]

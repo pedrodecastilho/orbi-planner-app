@@ -6,8 +6,10 @@
 // Nunca sobrescreve: se já existe uma nota com esse nome, nada é gravado.
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { lerDataEHora } from '../../shared/sla'
 import { estimativaValida, type Tarefa } from '../../shared/tipos'
-import { caminhoCompleto, ehDeRotina, nomeDeNotaValido, pastaDasNotas } from './caminhos'
+import { dirname } from 'node:path'
+import { caminhoCompleto, nomeDeNotaValido } from './caminhos'
 import { cofreEstaPronto } from './estrutura'
 import { dataValida } from './edicao'
 
@@ -16,6 +18,20 @@ const PRIORIDADES = ['alta', 'media', 'baixa']
 
 function textoOuNull(valor: unknown): boolean {
   return valor === null || typeof valor === 'string'
+}
+
+function chamadoValido(valor: unknown): boolean {
+  if (valor === null || valor === undefined) return true
+  if (typeof valor !== 'object') return false
+  const c = valor as Record<string, unknown>
+  return (
+    textoOuNull(c['id']) &&
+    textoOuNull(c['cliente']) &&
+    (c['abertoEm'] === null ||
+      (typeof c['abertoEm'] === 'string' && lerDataEHora(c['abertoEm']) !== null)) &&
+    (c['slaHoras'] === null ||
+      (typeof c['slaHoras'] === 'number' && c['slaHoras'] > 0 && c['slaHoras'] <= 999))
+  )
 }
 
 /** O que a tela manda é "de fora": confere que é mesmo uma tarefa antes de usá-la. */
@@ -34,7 +50,8 @@ export function ehTarefa(valor: unknown): valor is Tarefa {
     (t['adiadaAte'] === null || dataValida(t['adiadaAte'])) &&
     textoOuNull(t['projeto']) &&
     Number.isInteger(t['pomodoros']) &&
-    (t['estimativa'] === null || estimativaValida(t['estimativa']))
+    (t['estimativa'] === null || estimativaValida(t['estimativa'])) &&
+    chamadoValido(t['chamado'])
   )
 }
 
@@ -47,6 +64,13 @@ export function montarNotaRestaurada(t: Tarefa): string {
   if (t.prazo) linhas.push(`prazo: ${t.prazo}`)
   if (t.projeto) linhas.push(`projeto: "[[${t.projeto.replace(/["\]]/g, '')}]]"`)
   linhas.push(`pomodoros: ${t.pomodoros}`)
+  if (t.chamado) {
+    // Em JSON, porque uma linha só entre aspas é YAML válido e não deixa o texto escapar do campo.
+    if (t.chamado.id) linhas.push(`chamado: ${JSON.stringify(t.chamado.id)}`)
+    if (t.chamado.cliente) linhas.push(`cliente: ${JSON.stringify(t.chamado.cliente)}`)
+    if (t.chamado.abertoEm) linhas.push(`aberto_em: ${t.chamado.abertoEm}`)
+    if (t.chamado.slaHoras) linhas.push(`sla_horas: ${t.chamado.slaHoras}`)
+  }
   if (t.estimativa) linhas.push(`estimativa: ${t.estimativa}`)
   if (t.adiadaAte) linhas.push(`adiada_ate: ${t.adiadaAte}`)
   linhas.push('---', '')
@@ -59,8 +83,8 @@ export function restaurarTarefa(pastaDoCofre: string, tarefa: Tarefa): Resultado
   if (!cofreEstaPronto(pastaDoCofre)) {
     return { ok: false, erro: 'Não encontrei a pasta Orbi no cofre.' }
   }
-  mkdirSync(pastaDasNotas(pastaDoCofre, ehDeRotina(tarefa.arquivo)), { recursive: true })
   const caminho = caminhoCompleto(pastaDoCofre, tarefa.arquivo)
+  mkdirSync(dirname(caminho), { recursive: true })
   if (existsSync(caminho)) return { ok: false, erro: 'Já existe uma nota com esse nome.' }
   try {
     // 'wx' falha se o arquivo existir: segunda proteção contra sobrescrever.

@@ -14,7 +14,7 @@ import {
 } from '../../shared/tipos'
 import { nomeDeArquivoSeguro } from './captura'
 import { definirCamposNoTexto, type CampoNovo } from './campos'
-import { arquivoNaPasta, caminhoCompleto, ehDeRotina, nomeDeNotaValido } from './caminhos'
+import { caminhoCompleto, nomeDeNotaValido, novoNomeNaMesmaPasta } from './caminhos'
 import { nomeDeProjetoValido, valorDoCampoProjeto } from './projetos'
 import { atualizarNota } from './status'
 import { lerTarefaDoTexto } from './tarefas'
@@ -65,8 +65,8 @@ export function editarTarefa(
   const nome = nomeDeArquivoSeguro(edicao.titulo)
   if (nome === null) return { ok: false, erro: 'O título não pode ficar vazio.' }
 
-  // A nota continua na pasta em que está (Tarefas/ ou Rotinas/); só o nome muda.
-  const novoArquivo = arquivoNaPasta(`${nome}.md`, ehDeRotina(arquivo))
+  // A nota continua na pasta em que está (Tarefas/, Rotinas/ ou Chamados/); só o nome muda.
+  const novoArquivo = novoNomeNaMesmaPasta(arquivo, `${nome}.md`)
   const mudouODoNome = novoArquivo !== arquivo
   // Só trocar maiúsculas por minúsculas ("a.md" para "A.md") não é conflito: é o mesmo arquivo.
   if (

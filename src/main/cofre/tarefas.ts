@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { parse } from 'yaml'
 import {
   estimativaValida,
+  type DadosDoChamado,
   type FilaDeFoco,
   type ItemDaRotinaDoDia,
   type Mudanca,
@@ -26,8 +27,22 @@ import {
   type StatusTarefa,
   type Tarefa
 } from '../../shared/tipos'
-import { dataComTracos } from './datas'
-import { PASTA_DE_TAREFAS, arquivoNaPasta, nomeSimples, pastaDasNotas } from './caminhos'
+import {
+  ATENDIMENTO_PADRAO,
+  lerDataEHora,
+  vencimentoDoSla,
+  type Atendimento
+} from '../../shared/sla'
+import { dataComTracos, dataEHora } from './datas'
+import {
+  PASTA_DE_TAREFAS,
+  arquivoDeChamado,
+  arquivoNaPasta,
+  ehDeChamado,
+  nomeSimples,
+  pastaDasNotas,
+  pastaDosChamados
+} from './caminhos'
 import { cofreEstaPronto } from './estrutura'
 
 export { PASTA_DE_TAREFAS }
@@ -114,7 +129,8 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
       pomodoros: Number.isInteger(pomodoros) && pomodoros > 0 ? pomodoros : 0,
       estimativa: estimativaValida(estimativa) ? estimativa : null,
       adiadaAte: lerPrazo(campos['adiada_ate']),
-      rotina: lerRotinaDaNota(campos)
+      rotina: lerRotinaDaNota(campos),
+      chamado: ehDeChamado(arquivo) ? lerChamadoDaNota(campos) : null
     }
   }
 }
@@ -134,14 +150,50 @@ function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
 /** Status que não entram na fila de foco. */
 const FORA_DA_FILA: StatusTarefa[] = ['concluida', 'bloqueada', 'aguardando']
 
+/** Os campos `chamado` (ID), `cliente`, `aberto_em` e `sla_horas` de um chamado AMS. */
+function lerChamadoDaNota(campos: Record<string, unknown>): DadosDoChamado {
+  const texto = (v: unknown): string | null => {
+    const t = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
+    return t === '' ? null : t
+  }
+  const aberto = campos['aberto_em']
+  const abertoTexto = aberto instanceof Date ? dataEHora(aberto) : texto(aberto)
+  const abertoData = abertoTexto === null ? null : lerDataEHora(abertoTexto)
+  const horas = Number(campos['sla_horas'])
+  return {
+    id: texto(campos['chamado']),
+    cliente: texto(campos['cliente']),
+    abertoEm: abertoData === null ? null : dataEHora(abertoData),
+    slaHoras: Number.isFinite(horas) && horas > 0 && horas <= 999 ? horas : null
+  }
+}
+
+/** Quando o SLA do chamado vence; null se a tarefa não é um chamado com `aberto_em` e `sla_horas`. */
+export function vencimentoDoChamado(t: Tarefa, atendimento: Atendimento): Date | null {
+  const c = t.chamado
+  if (c === null || c.slaHoras === null || c.abertoEm === null) return null
+  const aberto = lerDataEHora(c.abertoEm)
+  return aberto === null ? null : vencimentoDoSla(aberto, c.slaHoras, atendimento)
+}
+
 const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 }
 
 /**
  * Ordem da fila: primeiro a rotina do dia (na ordem do Rotina.md); depois as que já estão `fazendo`; depois prioridade (alta antes);
  * depois o prazo mais próximo (sem prazo vai por último); empate pelo título.
  * Tarefas sem prioridade contam como média.
+ * Os chamados com SLA vêm logo depois da rotina, antes das tarefas comuns, pelo vencimento mais próximo
+ * (os vencidos primeiro).
  */
-export function ordenarFila(tarefas: Tarefa[]): Tarefa[] {
+export function ordenarFila(
+  tarefas: Tarefa[],
+  atendimento: Atendimento = ATENDIMENTO_PADRAO
+): Tarefa[] {
+  const vence = new Map<string, number>()
+  for (const t of tarefas) {
+    const v = vencimentoDoChamado(t, atendimento)
+    if (v !== null) vence.set(t.arquivo, v.getTime())
+  }
   return tarefas
     .filter((t) => !FORA_DA_FILA.includes(t.status))
     .sort((a, b) => {
@@ -151,6 +203,10 @@ export function ordenarFila(tarefas: Tarefa[]): Tarefa[] {
         const ordem = (a.rotina.ordem ?? Infinity) - (b.rotina.ordem ?? Infinity)
         if (ordem !== 0 && !Number.isNaN(ordem)) return ordem
       }
+      const va = vence.get(a.arquivo)
+      const vb = vence.get(b.arquivo)
+      if ((va !== undefined) !== (vb !== undefined)) return va !== undefined ? -1 : 1
+      if (va !== undefined && vb !== undefined && va !== vb) return va - vb
       const fazendo = Number(b.status === 'fazendo') - Number(a.status === 'fazendo')
       if (fazendo !== 0) return fazendo
       const prioridade =
@@ -181,14 +237,16 @@ export function aplicarPuladas(fila: Tarefa[], puladas: string[]): Tarefa[] {
 }
 
 /** Lê as notas de uma pasta (só o nível de cima), somando em `tarefas`. Nota ilegível é contada. */
-function lerPasta(pasta: string, deRotina: boolean, tarefas: Tarefa[]): number {
+function lerPasta(pasta: string, tipo: 'tarefa' | 'rotina' | 'chamado', tarefas: Tarefa[]): number {
   if (!existsSync(pasta)) return 0
   let ignoradas = 0
   for (const entrada of readdirSync(pasta, { withFileTypes: true })) {
     if (!entrada.isFile() || !entrada.name.toLowerCase().endsWith('.md')) continue
     try {
       const resultado = lerTarefaDoTexto(
-        arquivoNaPasta(entrada.name, deRotina),
+        tipo === 'chamado'
+          ? arquivoDeChamado(entrada.name)
+          : arquivoNaPasta(entrada.name, tipo === 'rotina'),
         readFileSync(join(pasta, entrada.name), 'utf8')
       )
       if ('tarefa' in resultado) tarefas.push(resultado.tarefa)
@@ -201,14 +259,15 @@ function lerPasta(pasta: string, deRotina: boolean, tarefas: Tarefa[]): number {
 }
 
 /**
- * Lê todas as notas de Orbi/Tarefas/ e de Orbi/Rotinas/ (só o nível de cima de cada uma).
+ * Lê todas as notas de Orbi/Tarefas/, Orbi/Rotinas/ e Orbi/AMS/Chamados/ (só o nível de cima de cada uma).
  * Nota ilegível é contada, não derruba o resto.
  */
 export function lerTarefas(pastaDoCofre: string): { tarefas: Tarefa[]; ignoradas: number } {
   const tarefas: Tarefa[] = []
   const ignoradas =
-    lerPasta(pastaDasNotas(pastaDoCofre, false), false, tarefas) +
-    lerPasta(pastaDasNotas(pastaDoCofre, true), true, tarefas)
+    lerPasta(pastaDasNotas(pastaDoCofre, false), 'tarefa', tarefas) +
+    lerPasta(pastaDasNotas(pastaDoCofre, true), 'rotina', tarefas) +
+    lerPasta(pastaDosChamados(pastaDoCofre), 'chamado', tarefas)
   return { tarefas, ignoradas }
 }
 
@@ -291,7 +350,8 @@ export function montarFilaDeFoco(
   pastaDoCofre: string,
   puladas: string[] = [],
   hoje: string = dataComTracos(new Date()),
-  acompanhando: Tarefa | null = null
+  acompanhando: Tarefa | null = null,
+  atendimento: Atendimento = ATENDIMENTO_PADRAO
 ): FilaDeFoco {
   if (!ehPasta(pastaDoCofre) || !cofreEstaPronto(pastaDoCofre)) return filaSemCofre(pastaDoCofre)
 
@@ -303,7 +363,7 @@ export function montarFilaDeFoco(
     (t) => !FORA_DA_FILA.includes(t.status) && t.adiadaAte !== null && t.adiadaAte > hoje
   )
   const visiveis = tarefas.filter((t) => !adiadas.includes(t))
-  const fila = aplicarPuladas(ordenarFila(visiveis), puladas)
+  const fila = aplicarPuladas(ordenarFila(visiveis, atendimento), puladas)
   return {
     cofreAcessivel: true,
     cofre: pastaDoCofre,

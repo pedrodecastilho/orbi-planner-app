@@ -56,6 +56,14 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
   const recolher = campos['recolher_ao_perder_o_foco']
   const sempre = campos['sempre_por_cima']
   const direcao = campos['expandir_para']
+  const inicioDoAtendimento = minutosDaHora(campos['atendimento_inicio'])
+  const fimDoAtendimento = minutosDaHora(campos['atendimento_fim'])
+  const fimDeSemana = campos['atendimento_fim_de_semana']
+  // Horário que não faz sentido (fim antes do início) volta ao padrão, nos dois.
+  const atendimentoValido =
+    inicioDoAtendimento !== null &&
+    fimDoAtendimento !== null &&
+    fimDoAtendimento > inicioDoAtendimento
   return {
     ...pomodoro,
     fimDoDia: hora === null ? p.fimDoDia : horaDosMinutos(hora),
@@ -72,7 +80,13 @@ export function lerConfiguracoesDoTexto(texto: string): Configuracoes {
     iniciarComWindows: typeof iniciar === 'boolean' ? iniciar : p.iniciarComWindows,
     recolherAoPerderOFoco: typeof recolher === 'boolean' ? recolher : p.recolherAoPerderOFoco,
     semprePorCima: typeof sempre === 'boolean' ? sempre : p.semprePorCima,
-    expandirPara: direcao === 'cima' || direcao === 'baixo' ? direcao : p.expandirPara
+    expandirPara: direcao === 'cima' || direcao === 'baixo' ? direcao : p.expandirPara,
+    atendimentoInicio: atendimentoValido
+      ? horaDosMinutos(inicioDoAtendimento)
+      : p.atendimentoInicio,
+    atendimentoFim: atendimentoValido ? horaDosMinutos(fimDoAtendimento) : p.atendimentoFim,
+    atendimentoFimDeSemana:
+      typeof fimDeSemana === 'boolean' ? fimDeSemana : p.atendimentoFimDeSemana
   }
 }
 
@@ -109,7 +123,10 @@ const CHAVES: Record<keyof Configuracoes, string> = {
   iniciarComWindows: 'iniciar_com_o_windows',
   recolherAoPerderOFoco: 'recolher_ao_perder_o_foco',
   semprePorCima: 'sempre_por_cima',
-  expandirPara: 'expandir_para'
+  expandirPara: 'expandir_para',
+  atendimentoInicio: 'atendimento_inicio',
+  atendimentoFim: 'atendimento_fim',
+  atendimentoFimDeSemana: 'atendimento_fim_de_semana'
 }
 
 /** O texto de Configuracoes.md com os campos do pedido trocados. Não mexe em disco. */
@@ -118,7 +135,12 @@ export function comConfiguracoes(texto: string, pedido: Partial<Configuracoes>):
   for (const [campo, valor] of Object.entries(pedido) as Array<[keyof Configuracoes, unknown]>) {
     campos.push([
       CHAVES[campo],
-      campo === 'fimDoDia' || campo === 'atalhoDeCaptura' ? `"${String(valor)}"` : String(valor)
+      campo === 'fimDoDia' ||
+      campo === 'atalhoDeCaptura' ||
+      campo === 'atendimentoInicio' ||
+      campo === 'atendimentoFim'
+        ? `"${String(valor)}"`
+        : String(valor)
     ])
   }
   return definirCamposNoTexto(texto, campos).texto

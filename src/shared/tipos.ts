@@ -72,6 +72,19 @@ export interface Tarefa {
   adiadaAte: string | null
   /** Se a tarefa é um item da Rotina.md do dia: qual item, em que dia valeu e em que posição. */
   rotina: { item: string; data: string | null; ordem: number | null } | null
+  /** Se a nota é um chamado AMS (fica em Orbi/AMS/Chamados/): os dados dele; senão null. */
+  chamado: DadosDoChamado | null
+}
+
+/** Os campos de um chamado AMS. Faltando algum, fica null (sem `sla_horas` o chamado é tarefa comum). */
+export interface DadosDoChamado {
+  /** O ID do chamado, como "INC-4821". */
+  id: string | null
+  cliente: string | null
+  /** Quando o chamado foi aberto, AAAA-MM-DDTHH:MM. */
+  abertoEm: string | null
+  /** O SLA: horas de atendimento para resolver. */
+  slaHoras: number | null
 }
 
 /** Um item da rotina de hoje, para a lista do bloco da Rotina da manhã. */
