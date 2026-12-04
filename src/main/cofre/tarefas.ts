@@ -130,7 +130,8 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
       estimativa: estimativaValida(estimativa) ? estimativa : null,
       adiadaAte: lerPrazo(campos['adiada_ate']),
       rotina: lerRotinaDaNota(campos),
-      chamado: ehDeChamado(arquivo) ? lerChamadoDaNota(campos) : null
+      chamado: ehDeChamado(arquivo) ? lerChamadoDaNota(campos) : null,
+      atividade: ehDeChamado(arquivo) ? null : lerAtividadeDaNota(campos)
     }
   }
 }
@@ -145,6 +146,19 @@ function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
     data: lerPrazo(campos['rotina_data']),
     ordem: Number.isInteger(ordem) && ordem >= 0 ? ordem : null
   }
+}
+
+/**
+ * Uma atividade de chamado é uma tarefa comum com `chamado: "[[Título do chamado]]"` (o link para a nota
+ * do chamado) e `chamado_ordem`. Sem o link, a nota é tarefa comum.
+ */
+function lerAtividadeDaNota(campos: Record<string, unknown>): Tarefa['atividade'] {
+  const valor = campos['chamado']
+  if (typeof valor !== 'string') return null
+  const chamado = lerProjeto(valor)
+  if (chamado === null) return null
+  const ordem = Number(campos['chamado_ordem'])
+  return { chamado, ordem: Number.isInteger(ordem) && ordem >= 0 ? ordem : 0 }
 }
 
 /** Status que não entram na fila de foco. */
@@ -176,6 +190,35 @@ export function vencimentoDoChamado(t: Tarefa, atendimento: Atendimento): Date |
   return aberto === null ? null : vencimentoDoSla(aberto, c.slaHoras, atendimento)
 }
 
+export interface VinculoDoChamado {
+  chamado: Tarefa
+  /** As atividades do chamado, na ordem definida (inclusive as concluídas). */
+  atividades: Tarefa[]
+}
+
+/** Os chamados que têm atividades, pelo título do chamado. Atividade sem chamado na lista fica de fora. */
+export function vinculosDeChamados(todas: Tarefa[]): Map<string, VinculoDoChamado> {
+  const chamados = new Map<string, Tarefa>()
+  for (const t of todas) if (t.chamado !== null) chamados.set(t.titulo, t)
+  const vinculos = new Map<string, VinculoDoChamado>()
+  for (const t of todas) {
+    if (t.atividade === null) continue
+    const chamado = chamados.get(t.atividade.chamado)
+    if (!chamado) continue
+    const v = vinculos.get(chamado.titulo) ?? { chamado, atividades: [] }
+    v.atividades.push(t)
+    vinculos.set(chamado.titulo, v)
+  }
+  for (const v of vinculos.values()) {
+    v.atividades.sort(
+      (a, b) =>
+        (a.atividade?.ordem ?? 0) - (b.atividade?.ordem ?? 0) ||
+        a.titulo.localeCompare(b.titulo, 'pt-BR')
+    )
+  }
+  return vinculos
+}
+
 const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 }
 
 /**
@@ -183,15 +226,18 @@ const PESO_DA_PRIORIDADE: Record<Prioridade, number> = { alta: 0, media: 1, baix
  * depois o prazo mais próximo (sem prazo vai por último); empate pelo título.
  * Tarefas sem prioridade contam como média.
  * Os chamados com SLA vêm logo depois da rotina, antes das tarefas comuns, pelo vencimento mais próximo
- * (os vencidos primeiro).
+ * (os vencidos primeiro). A atividade de um chamado herda o vencimento do chamado e, dentro dele,
+ * segue a ordem definida (`vinculos`: os chamados que têm atividades).
  */
 export function ordenarFila(
   tarefas: Tarefa[],
-  atendimento: Atendimento = ATENDIMENTO_PADRAO
+  atendimento: Atendimento = ATENDIMENTO_PADRAO,
+  vinculos: Map<string, VinculoDoChamado> = new Map()
 ): Tarefa[] {
   const vence = new Map<string, number>()
   for (const t of tarefas) {
-    const v = vencimentoDoChamado(t, atendimento)
+    const dono = t.atividade ? vinculos.get(t.atividade.chamado)?.chamado : undefined
+    const v = vencimentoDoChamado(dono ?? t, atendimento)
     if (v !== null) vence.set(t.arquivo, v.getTime())
   }
   return tarefas
@@ -207,6 +253,13 @@ export function ordenarFila(
       const vb = vence.get(b.arquivo)
       if ((va !== undefined) !== (vb !== undefined)) return va !== undefined ? -1 : 1
       if (va !== undefined && vb !== undefined && va !== vb) return va - vb
+      if (a.atividade && b.atividade) {
+        if (a.atividade.chamado !== b.atividade.chamado) {
+          return a.atividade.chamado.localeCompare(b.atividade.chamado, 'pt-BR')
+        }
+        const ordem = a.atividade.ordem - b.atividade.ordem
+        if (ordem !== 0) return ordem
+      }
       const fazendo = Number(b.status === 'fazendo') - Number(a.status === 'fazendo')
       if (fazendo !== 0) return fazendo
       const prioridade =
@@ -316,6 +369,17 @@ function posicaoNaRotina(
   return { posicao: Math.min(feitas + 1, doDia.length), total: doDia.length }
 }
 
+/** Se a tarefa de agora é atividade de um chamado: os dados do chamado e a posição entre as atividades. */
+function posicaoNaAtividade(
+  atual: Tarefa | null,
+  vinculos: Map<string, VinculoDoChamado>
+): FilaDeFoco['atividade'] {
+  const v = atual?.atividade ? vinculos.get(atual.atividade.chamado) : undefined
+  if (!atual || !v || v.chamado.chamado === null) return null
+  const posicao = v.atividades.findIndex((a) => a.arquivo === atual.arquivo) + 1
+  return { chamado: v.chamado.chamado, posicao, total: v.atividades.length }
+}
+
 function ehPasta(caminho: string): boolean {
   try {
     return statSync(caminho).isDirectory()
@@ -331,6 +395,7 @@ function filaSemCofre(pastaDoCofre: string): FilaDeFoco {
     cofre: pastaDoCofre,
     mudanca: null,
     rotina: null,
+    atividade: null,
     atual: null,
     proxima: null,
     naFila: 0,
@@ -357,18 +422,30 @@ export function montarFilaDeFoco(
 
   const { tarefas: lidas, ignoradas } = lerTarefas(pastaDoCofre)
   // Nota de rotina que não vale hoje (por exemplo, a rotina de sexta numa terça) não entra na fila.
-  const tarefas = lidas.filter((t) => !t.rotina || t.rotina.data === hoje)
+  const vinculos = vinculosDeChamados(lidas)
+  // Um chamado com atividades abertas sai da fila: quem entra são as atividades. E as atividades saem
+  // junto com o chamado quando ele é concluído, fica aguardando ou bloqueado (o SLA para).
+  const escondida = (t: Tarefa): boolean => {
+    if (t.chamado !== null) {
+      const v = vinculos.get(t.titulo)
+      return v !== undefined && v.atividades.some((a) => a.status !== 'concluida')
+    }
+    const dono = t.atividade ? vinculos.get(t.atividade.chamado)?.chamado : undefined
+    return dono !== undefined && FORA_DA_FILA.includes(dono.status)
+  }
+  const tarefas = lidas.filter((t) => (!t.rotina || t.rotina.data === hoje) && !escondida(t))
   // Tarefa "deixada para amanhã" fica fora da fila até a data chegar.
   const adiadas = tarefas.filter(
     (t) => !FORA_DA_FILA.includes(t.status) && t.adiadaAte !== null && t.adiadaAte > hoje
   )
   const visiveis = tarefas.filter((t) => !adiadas.includes(t))
-  const fila = aplicarPuladas(ordenarFila(visiveis, atendimento), puladas)
+  const fila = aplicarPuladas(ordenarFila(visiveis, atendimento, vinculos), puladas)
   return {
     cofreAcessivel: true,
     cofre: pastaDoCofre,
     mudanca: acompanhando ? descobrirMudanca(lidas, acompanhando) : null,
     rotina: posicaoNaRotina(tarefas, fila[0] ?? null, hoje),
+    atividade: posicaoNaAtividade(fila[0] ?? null, vinculos),
     atual: fila[0] ?? null,
     proxima: fila[1] ?? null,
     naFila: fila.length,

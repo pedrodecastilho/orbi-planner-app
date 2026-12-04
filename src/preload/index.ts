@@ -9,9 +9,11 @@ import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configura
 import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
+  AtividadesDoChamado,
   EstadoInicial,
   FilaDeFoco,
   Kanban,
+  NovaAtividade,
   PedidoDeCaptura,
   ItemDaRotinaDoDia,
   PedidoDeEdicao,
@@ -22,6 +24,7 @@ import type {
   ResultadoSimples,
   StatusDoProjeto,
   ResultadoDaCaptura,
+  ResultadoDeAtividades,
   ResultadoDaPreparacao,
   ResultadoDeStatus,
   ResultadoDoBackup,
@@ -111,6 +114,11 @@ const api = {
     ipcRenderer.invoke('status-do-projeto', nome, status),
   capturarTarefa: (pedido: PedidoDeCaptura): Promise<ResultadoDaCaptura> =>
     ipcRenderer.invoke('capturar-tarefa', pedido),
+  /** As atividades de um chamado (o `arquivo` é "Chamados/x.md") e a criação de novas. */
+  lerAtividades: (arquivo: string): Promise<AtividadesDoChamado | null> =>
+    ipcRenderer.invoke('ler-atividades', arquivo),
+  criarAtividades: (arquivo: string, atividades: NovaAtividade[]): Promise<ResultadoDeAtividades> =>
+    ipcRenderer.invoke('criar-atividades', arquivo, atividades),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
   /** Botões da barra de título própria: recolher para a barra compacta e esconder na bandeja. */

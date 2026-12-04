@@ -113,7 +113,7 @@ export interface SituacaoDoSla {
   nivel: 'normal' | 'atencao' | 'vencido'
 }
 
-function duracao(minutos: number): string {
+export function descreverDuracao(minutos: number): string {
   const h = Math.floor(minutos / 60)
   const m = minutos % 60
   if (h === 0) return `${m} min`
@@ -137,11 +137,11 @@ export function situacaoDoSla(
   const resto = minutosDeAtendimentoEntre(agora, vence, atendimento)
   if (agora.getTime() >= vence.getTime()) {
     const atraso = Math.max(1, minutosDeAtendimentoEntre(vence, agora, atendimento))
-    return { texto: `SLA vencido há ${duracao(atraso)}`, nivel: 'vencido' }
+    return { texto: `SLA vencido há ${descreverDuracao(atraso)}`, nivel: 'vencido' }
   }
   const minutos = Math.max(1, resto)
   return {
-    texto: `SLA vence em ${duracao(minutos)}`,
+    texto: `SLA vence em ${descreverDuracao(minutos)}`,
     nivel: minutos < 60 ? 'atencao' : 'normal'
   }
 }

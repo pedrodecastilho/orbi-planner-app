@@ -29,6 +29,7 @@ function tarefa(parcial: Partial<Tarefa> & { titulo: string }): Tarefa {
     adiadaAte: null,
     rotina: null,
     chamado: null,
+    atividade: null,
     ...parcial
   }
 }
@@ -109,7 +110,8 @@ Anotações livres.
         estimativa: null,
         adiadaAte: null,
         rotina: null,
-        chamado: null
+        chamado: null,
+        atividade: null
       }
     })
   })
@@ -134,7 +136,8 @@ Anotações livres.
         estimativa: null,
         adiadaAte: null,
         rotina: null,
-        chamado: null
+        chamado: null,
+        atividade: null
       }
     })
   })
@@ -249,6 +252,7 @@ describe('lerTarefas e montarFilaDeFoco (com arquivos de verdade)', () => {
       cofre,
       mudanca: null,
       rotina: null,
+      atividade: null,
       atual: null,
       proxima: null,
       naFila: 0,

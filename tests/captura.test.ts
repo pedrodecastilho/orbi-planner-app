@@ -95,7 +95,8 @@ describe('montarNota', () => {
         estimativa: null,
         adiadaAte: null,
         rotina: null,
-        chamado: null
+        chamado: null,
+        atividade: null
       }
     })
   })

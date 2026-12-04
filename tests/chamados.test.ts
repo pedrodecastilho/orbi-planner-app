@@ -14,6 +14,7 @@ import {
   conferirPedido,
   type Configuracoes
 } from '../src/shared/configuracoes'
+import { criarAtividades, lerAtividadesDoChamado } from '../src/main/cofre/atividades'
 import { conferirChamado } from '../src/main/cofre/chamados'
 import {
   ATENDIMENTO_PADRAO,
@@ -307,5 +308,124 @@ describe('etiqueta do SLA', () => {
   it('descreve o vencimento e o horário de atendimento', () => {
     expect(descreverVencimento(new Date(2026, 11, 4, 10, 30))).toBe('sex 04/12, 10:30')
     expect(descreverAtendimento(ATENDIMENTO_PADRAO)).toBe('conta só 08:00 às 18:00, seg a sex')
+  })
+})
+
+describe('atividades do chamado', () => {
+  let cofre: string
+  beforeEach(() => {
+    cofre = mkdtempSync(join(tmpdir(), 'orbi-atividades-'))
+    prepararCofre(cofre)
+  })
+  afterEach(() => {
+    rmSync(cofre, { recursive: true, force: true })
+  })
+
+  const novoChamado = (sla = 4): string =>
+    criarTarefa(cofre, {
+      titulo: 'Erro de faturamento',
+      prioridade: 'alta',
+      chamado: { id: 'INC-4821', cliente: 'ACME', abertoEm: '2026-12-03T09:00', slaHoras: sla }
+    }).arquivo
+  const lista = [
+    { titulo: 'Análise', pomodoros: 1 },
+    { titulo: 'Debug', pomodoros: 3 },
+    { titulo: 'Correção', pomodoros: 2 }
+  ]
+
+  it('cria uma nota por atividade, ligada ao chamado, na ordem e herdando a prioridade', () => {
+    const c = novoChamado()
+    expect(criarAtividades(cofre, c, lista)).toEqual({ ok: true, criadas: 3 })
+    const nota = readFileSync(join(cofre, 'Orbi', 'Tarefas', 'INC-4821 Debug.md'), 'utf8')
+    expect(nota).toContain('chamado: "[[Erro de faturamento]]"')
+    expect(nota).toContain('chamado_ordem: 1')
+    expect(nota).toContain('estimativa: 3')
+    expect(nota).toContain('prioridade: alta')
+    const lido = lerAtividadesDoChamado(cofre, c)
+    expect(lido?.atividades.map((a) => a.titulo)).toEqual([
+      'INC-4821 Análise',
+      'INC-4821 Debug',
+      'INC-4821 Correção'
+    ])
+    // as seguintes continuam a numeração
+    criarAtividades(cofre, c, [{ titulo: 'Testes', pomodoros: 1 }])
+    expect(lerAtividadesDoChamado(cofre, c)?.atividades.at(-1)?.atividade?.ordem).toBe(3)
+  })
+
+  it('recusa lista inválida sem criar nada', () => {
+    const c = novoChamado()
+    expect(criarAtividades(cofre, c, []).ok).toBe(false)
+    expect(criarAtividades(cofre, c, [{ titulo: '  ', pomodoros: 1 }]).ok).toBe(false)
+    expect(criarAtividades(cofre, c, [{ titulo: 'A', pomodoros: 0 }]).ok).toBe(false)
+    expect(criarAtividades(cofre, c, [{ titulo: 'A', pomodoros: 2.5 }]).ok).toBe(false)
+    expect(criarAtividades(cofre, c, [{ titulo: 'A', pomodoros: 100 }]).ok).toBe(false)
+    expect(criarAtividades(cofre, 'Chamados/Nao existe.md', lista).ok).toBe(false)
+    expect(criarAtividades(cofre, 'Tarefa.md', lista).ok).toBe(false)
+    expect(lerAtividadesDoChamado(cofre, c)?.atividades).toEqual([])
+  })
+
+  it('só as atividades entram na fila, na ordem, e o chamado fica de fora', () => {
+    const c = novoChamado()
+    criarTarefa(cofre, { titulo: 'Comum', prioridade: 'alta' })
+    criarAtividades(cofre, c, lista)
+    const fila = montarFilaDeFoco(cofre, [], '2026-12-03')
+    expect(fila.ordem).toEqual([
+      'INC-4821 Análise.md',
+      'INC-4821 Debug.md',
+      'INC-4821 Correção.md',
+      'Comum.md'
+    ])
+    expect(fila.atividade).toEqual({
+      chamado: { id: 'INC-4821', cliente: 'ACME', abertoEm: '2026-12-03T09:00', slaHoras: 4 },
+      posicao: 1,
+      total: 3
+    })
+  })
+
+  it('concluir a última atividade conclui o chamado; desfazer reabre', () => {
+    const c = novoChamado()
+    criarAtividades(cofre, c, lista)
+    const a = ['INC-4821 Análise.md', 'INC-4821 Debug.md', 'INC-4821 Correção.md']
+    expect(mudarStatusDaTarefa(cofre, a[0], 'concluida')).toMatchObject({ ok: true })
+    expect(mudarStatusDaTarefa(cofre, a[1], 'concluida')).toMatchObject({ ok: true })
+    const penultima = lerAtividadesDoChamado(cofre, c)
+    expect(penultima?.chamado.status).toBe('pendente')
+    const ultima = mudarStatusDaTarefa(cofre, a[2], 'concluida')
+    expect(ultima).toMatchObject({ ok: true, chamadoConcluido: 'Erro de faturamento' })
+    expect(lerAtividadesDoChamado(cofre, c)?.chamado.status).toBe('concluida')
+    expect(montarFilaDeFoco(cofre, [], '2026-12-03').ordem).toEqual([])
+    // desfazer a conclusão da última atividade
+    mudarStatusDaTarefa(cofre, a[2], 'pendente')
+    expect(lerAtividadesDoChamado(cofre, c)?.chamado.status).toBe('pendente')
+    expect(montarFilaDeFoco(cofre, [], '2026-12-03').ordem).toEqual([a[2]])
+  })
+
+  it('chamado em Aguardando tira as atividades da fila; voltar a Pendente as traz de volta', () => {
+    const c = novoChamado()
+    criarAtividades(cofre, c, lista)
+    mudarStatusDaTarefa(cofre, c, 'aguardando')
+    expect(montarFilaDeFoco(cofre, [], '2026-12-03').ordem).toEqual([])
+    mudarStatusDaTarefa(cofre, c, 'pendente')
+    expect(montarFilaDeFoco(cofre, [], '2026-12-03').ordem).toHaveLength(3)
+  })
+
+  it('as atividades herdam o vencimento do chamado e ficam na frente das tarefas comuns', () => {
+    const c1 = novoChamado(8)
+    const c2 = criarTarefa(cofre, {
+      titulo: 'Outro chamado',
+      chamado: { id: 'INC-1', cliente: null, abertoEm: '2026-12-03T09:00', slaHoras: 2 }
+    }).arquivo
+    criarAtividades(cofre, c1, [{ titulo: 'X', pomodoros: 1 }])
+    criarAtividades(cofre, c2, [{ titulo: 'Y', pomodoros: 1 }])
+    expect(montarFilaDeFoco(cofre, [], '2026-12-03').ordem).toEqual(['INC-1 Y.md', 'INC-4821 X.md'])
+  })
+
+  it('atividade com o chamado apagado vira tarefa comum', () => {
+    const c = novoChamado()
+    criarAtividades(cofre, c, [{ titulo: 'X', pomodoros: 1 }])
+    rmSync(caminhoCompleto(cofre, c))
+    const fila = montarFilaDeFoco(cofre, [], '2026-12-03')
+    expect(fila.ordem).toEqual(['INC-4821 X.md'])
+    expect(fila.atividade).toBeNull()
   })
 })

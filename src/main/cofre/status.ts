@@ -11,7 +11,7 @@ import { definirCamposNoTexto, type CampoNovo } from './campos'
 import { dataEHora } from './datas'
 import { caminhoCompleto, nomeDeNotaValido } from './caminhos'
 import { cofreEstaPronto } from './estrutura'
-import { lerStatus, lerTarefas } from './tarefas'
+import { lerStatus, lerTarefas, vinculosDeChamados } from './tarefas'
 
 export interface TextoAlterado {
   texto: string
@@ -96,6 +96,51 @@ export function atualizarNota<T>(
   return { ok: false, erro: 'A tarefa mudou enquanto eu a salvava. Tente de novo.' }
 }
 
+/**
+ * Atividade de chamado: concluir a última conclui o chamado (e o SLA para). Desfazer a conclusão de uma
+ * atividade reabre o chamado que foi concluído por causa dela (senão a atividade sumiria da fila).
+ * Devolve o título do chamado quando ele foi concluído.
+ */
+function acompanharOChamado(
+  pastaDoCofre: string,
+  arquivo: string,
+  novoStatus: StatusTarefa,
+  statusAnterior: StatusTarefa,
+  agora: Date
+): string | undefined {
+  const todas = lerTarefas(pastaDoCofre).tarefas
+  const t = todas.find((x) => x.arquivo === arquivo)
+  const v = t?.atividade ? vinculosDeChamados(todas).get(t.atividade.chamado) : undefined
+  if (!v) return undefined
+  if (novoStatus === 'concluida') {
+    if (v.chamado.status === 'concluida' || v.atividades.some((a) => a.status !== 'concluida')) {
+      return undefined
+    }
+    const r = atualizarNota(
+      pastaDoCofre,
+      v.chamado.arquivo,
+      (original, id) => ({
+        texto: alterarStatusNoTexto(original, 'concluida', id, agora).texto,
+        valor: 0
+      }),
+      agora
+    )
+    return r.ok ? v.chamado.titulo : undefined
+  }
+  if (statusAnterior === 'concluida' && v.chamado.status === 'concluida') {
+    atualizarNota(
+      pastaDoCofre,
+      v.chamado.arquivo,
+      (original, id) => ({
+        texto: alterarStatusNoTexto(original, 'pendente', id, agora).texto,
+        valor: 0
+      }),
+      agora
+    )
+  }
+  return undefined
+}
+
 /** Muda o status da nota no disco. */
 export function mudarStatusDaTarefa(
   pastaDoCofre: string,
@@ -112,5 +157,15 @@ export function mudarStatusDaTarefa(
     },
     agora
   )
-  return resultado.ok ? { ok: true, statusAnterior: resultado.valor } : resultado
+  if (!resultado.ok) return resultado
+  const chamadoConcluido = acompanharOChamado(
+    pastaDoCofre,
+    arquivo,
+    novoStatus,
+    resultado.valor,
+    agora
+  )
+  return chamadoConcluido === undefined
+    ? { ok: true, statusAnterior: resultado.valor }
+    : { ok: true, statusAnterior: resultado.valor, chamadoConcluido }
 }

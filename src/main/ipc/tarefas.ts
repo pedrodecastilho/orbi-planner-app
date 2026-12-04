@@ -3,6 +3,7 @@
 import { app, ipcMain, shell } from 'electron'
 import {
   estimativaValida,
+  type AtividadesDoChamado,
   type FilaDeFoco,
   type ItemDaRotinaDoDia,
   type PedidoDeCaptura,
@@ -11,6 +12,7 @@ import {
   type Projeto,
   type ProjetoComTarefas,
   type ResultadoDaCaptura,
+  type ResultadoDeAtividades,
   type ResultadoDaEdicao,
   type ResultadoDeStatus,
   type ResultadoDoAdiamento,
@@ -18,6 +20,7 @@ import {
   type StatusTarefa
 } from '../../shared/tipos'
 import { atendimentoDaConfiguracao } from '../../shared/sla'
+import { criarAtividades, lerAtividadesDoChamado } from '../cofre/atividades'
 import { conferirChamado } from '../cofre/chamados'
 import { lerCofreEscolhido } from '../configuracao'
 import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/tarefas'
@@ -143,6 +146,7 @@ export function registrarAsTarefas(): void {
           cofre: null,
           mudanca: null,
           rotina: null,
+          atividade: null,
           atual: null,
           proxima: null,
           naFila: 0,
@@ -318,6 +322,26 @@ export function registrarAsTarefas(): void {
       } catch (erro) {
         return { ok: false, erro: erro instanceof Error ? erro.message : 'Não consegui capturar.' }
       }
+    }
+  )
+
+  // Atividades de um chamado: ler as que ele tem e criar novas (uma nota por atividade).
+  ipcMain.handle(
+    'ler-atividades',
+    async (_evento, arquivo: unknown): Promise<AtividadesDoChamado | null> => {
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre || typeof arquivo !== 'string') return null
+      return lerAtividadesDoChamado(cofre, arquivo)
+    }
+  )
+  ipcMain.handle(
+    'criar-atividades',
+    async (_evento, arquivo: unknown, lista: unknown): Promise<ResultadoDeAtividades> => {
+      if (typeof arquivo !== 'string') return { ok: false, erro: 'Pedido inválido.' }
+      const cofre = lerCofreEscolhido(app.getPath('userData'))
+      if (!cofre) return { ok: false, erro: 'Não encontrei o cofre.' }
+      await executarBackup(false)
+      return criarAtividades(cofre, arquivo, lista)
     }
   )
 }
