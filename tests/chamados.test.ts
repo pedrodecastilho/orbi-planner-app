@@ -14,6 +14,13 @@ import {
   conferirPedido,
   type Configuracoes
 } from '../src/shared/configuracoes'
+import { conferirChamado } from '../src/main/cofre/chamados'
+import {
+  ATENDIMENTO_PADRAO,
+  descreverAtendimento,
+  descreverVencimento,
+  situacaoDoSla
+} from '../src/shared/sla'
 import { comConfiguracoes, lerConfiguracoesDoTexto } from '../src/main/cofre/configuracoes'
 
 describe('chamados AMS', () => {
@@ -201,5 +208,104 @@ describe('horário de atendimento nas Configurações', () => {
       ok: true,
       valor: { atendimentoInicio: '08:30', atendimentoFim: '17:00' }
     })
+  })
+})
+
+describe('criar e editar chamado', () => {
+  let cofre: string
+  beforeEach(() => {
+    cofre = mkdtempSync(join(tmpdir(), 'orbi-chamados-'))
+    prepararCofre(cofre)
+  })
+  afterEach(() => {
+    rmSync(cofre, { recursive: true, force: true })
+  })
+
+  it('capturar com chamado grava a nota em Chamados com os campos', () => {
+    const r = criarTarefa(cofre, {
+      titulo: 'Erro de faturamento',
+      chamado: { id: 'INC-4821', cliente: 'ACME', abertoEm: '2026-12-03T16:30', slaHoras: 4 }
+    })
+    expect(r.arquivo).toBe('Chamados/Erro de faturamento.md')
+    expect(r.chamado).toEqual({
+      id: 'INC-4821',
+      cliente: 'ACME',
+      abertoEm: '2026-12-03T16:30',
+      slaHoras: 4
+    })
+    expect(existsSync(join(pastaDosChamados(cofre), 'Erro de faturamento.md'))).toBe(true)
+    expect(lerTarefas(cofre).tarefas).toHaveLength(1)
+  })
+
+  it('editar o chamado muda só as linhas que mudaram', () => {
+    const r = criarTarefa(cofre, {
+      titulo: 'C',
+      chamado: { id: 'INC-1', cliente: 'ACME', abertoEm: '2026-12-03T16:30', slaHoras: 4 }
+    })
+    const e = editarTarefa(cofre, r.arquivo, {
+      titulo: 'C',
+      prioridade: null,
+      prazo: null,
+      chamado: { id: 'INC-1', cliente: 'Beta', abertoEm: '2026-12-03T16:30', slaHoras: 6 }
+    })
+    expect(e.ok).toBe(true)
+    const texto = readFileSync(caminhoCompleto(cofre, r.arquivo), 'utf8')
+    expect(texto).toContain('cliente: "Beta"')
+    expect(texto).toContain('sla_horas: 6')
+    expect(texto).toContain('chamado: "INC-1"')
+  })
+
+  it('a edição ignora o chamado numa tarefa comum', () => {
+    const r = criarTarefa(cofre, { titulo: 'Comum' })
+    editarTarefa(cofre, r.arquivo, {
+      titulo: 'Comum',
+      prioridade: null,
+      prazo: null,
+      chamado: { id: 'X', cliente: null, abertoEm: null, slaHoras: 2 }
+    })
+    expect(readFileSync(caminhoCompleto(cofre, r.arquivo), 'utf8')).not.toContain('sla_horas')
+  })
+
+  it('conferirChamado recusa entradas inválidas', () => {
+    const base = { id: 'A', cliente: 'B', abertoEm: '2026-12-03T10:00', slaHoras: 2 }
+    expect(conferirChamado(base, true).ok).toBe(true)
+    expect(conferirChamado(null).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: 0 }).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: -1 }).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: 1000 }).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: '4' }).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: null }, true).ok).toBe(false)
+    expect(conferirChamado({ ...base, slaHoras: null }).ok).toBe(true)
+    expect(conferirChamado({ ...base, abertoEm: 'ontem' }).ok).toBe(false)
+    expect(conferirChamado({ ...base, id: 'a\nstatus: concluida' }).ok).toBe(false)
+    expect(conferirChamado({ ...base, id: 'x'.repeat(61) }).ok).toBe(false)
+    expect(conferirChamado({ ...base, cliente: 5 }).ok).toBe(false)
+  })
+})
+
+describe('etiqueta do SLA', () => {
+  const quinta = (h: number, m: number): Date => new Date(2026, 11, 3, h, m)
+  it('mostra o que falta e muda para atenção abaixo de 1 hora', () => {
+    // aberto quinta 16:30 + 4 h vence sexta 10:30
+    expect(situacaoDoSla('2026-12-03T16:30', 4, ATENDIMENTO_PADRAO, quinta(16, 40))).toEqual({
+      texto: 'SLA vence em 3 h 50 min',
+      nivel: 'normal'
+    })
+    expect(situacaoDoSla('2026-12-03T09:00', 1, ATENDIMENTO_PADRAO, quinta(9, 20))).toEqual({
+      texto: 'SLA vence em 40 min',
+      nivel: 'atencao'
+    })
+  })
+  it('mostra o atraso quando venceu e nada sem SLA', () => {
+    expect(situacaoDoSla('2026-12-03T09:00', 1, ATENDIMENTO_PADRAO, quinta(10, 25))).toEqual({
+      texto: 'SLA vencido há 25 min',
+      nivel: 'vencido'
+    })
+    expect(situacaoDoSla('2026-12-03T09:00', null, ATENDIMENTO_PADRAO, quinta(10, 25))).toBeNull()
+    expect(situacaoDoSla(null, 2, ATENDIMENTO_PADRAO, quinta(10, 25))).toBeNull()
+  })
+  it('descreve o vencimento e o horário de atendimento', () => {
+    expect(descreverVencimento(new Date(2026, 11, 4, 10, 30))).toBe('sex 04/12, 10:30')
+    expect(descreverAtendimento(ATENDIMENTO_PADRAO)).toBe('conta só 08:00 às 18:00, seg a sex')
   })
 })

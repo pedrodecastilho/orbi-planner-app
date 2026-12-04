@@ -40,7 +40,8 @@ export function linhaDeContexto(
   rotina: { posicao: number; total: number } | null = null
 ): string {
   if (rotina) return `Rotina · ${rotina.posicao} de ${rotina.total}`
-  return tarefa.projeto ? `Agora · ${tarefa.projeto}` : 'Agora'
+  // Projeto e cliente do chamado, quando houver: "Agora · AMS · ACME".
+  return ['Agora', tarefa.projeto, tarefa.chamado?.cliente].filter(Boolean).join(' · ')
 }
 
 /** "2 de 4 pomodoros" (feitos de estimados); null se a tarefa não tem estimativa. */

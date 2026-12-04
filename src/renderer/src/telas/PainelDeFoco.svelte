@@ -3,7 +3,9 @@
   vazios (fila acabou, nada em foco ainda). Quem decide o que fazer é a tela de foco (Foco.svelte).
 -->
 <script lang="ts">
+  import { onMount } from 'svelte'
   import type { FilaDeFoco } from '../../../shared/tipos'
+  import { atendimentoDaConfiguracao, ATENDIMENTO_PADRAO, situacaoDoSla } from '../../../shared/sla'
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import { contextoDoFocoPausado, formatarTempo, legendaDoAnel } from '../relogio'
@@ -47,6 +49,22 @@
     aoCapturar,
     aoEncerrarODia
   }: Props = $props()
+
+  // O horário de atendimento (das Configurações) para contar o SLA do chamado.
+  let atendimento = $state(ATENDIMENTO_PADRAO)
+  onMount(() => {
+    void window.api.lerConfiguracoes().then((c) => (atendimento = atendimentoDaConfiguracao(c)))
+  })
+  const sla = $derived(
+    fila?.atual?.chamado
+      ? situacaoDoSla(
+          fila.atual.chamado.abertoEm,
+          fila.atual.chamado.slaHoras,
+          atendimento,
+          new Date(agoraMs)
+        )
+      : null
+  )
 
   const estimativa = $derived(fila?.atual ? descreverEstimativa(fila.atual) : null)
   const prazo = $derived(fila?.atual ? descreverPrazo(fila.atual.prazo, new Date()) : null)
@@ -114,8 +132,18 @@
           </svg>
         </button>
       </div>
-      {#if prazo || estimativa || fila.atual.prioridade === 'alta'}
+      {#if sla || prazo || estimativa || fila.atual.prioridade === 'alta'}
         <div class="o-chips">
+          {#if sla}
+            <span
+              class="o-chip"
+              class:o-chip--pause={sla.nivel === 'atencao'}
+              class:o-chip--overdue={sla.nivel === 'vencido'}
+              class:o-chip--focus={sla.nivel === 'normal'}
+            >
+              {sla.texto}
+            </span>
+          {/if}
           {#if prazo}
             <span class="o-chip" class:o-chip--overdue={prazo.vencido}>{prazo.texto}</span>
           {/if}

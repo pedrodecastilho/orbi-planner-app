@@ -6,6 +6,14 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Prioridade, Projeto, Tarefa } from '../../../shared/tipos'
+  import {
+    atendimentoDaConfiguracao,
+    ATENDIMENTO_PADRAO,
+    descreverAtendimento,
+    descreverVencimento,
+    lerDataEHora,
+    vencimentoDoSla
+  } from '../../../shared/sla'
 
   interface Props {
     tarefa: Tarefa
@@ -26,6 +34,22 @@
   let estimativa = $state(tarefa.estimativa === null ? '' : String(tarefa.estimativa))
   // svelte-ignore state_referenced_locally
   let projeto = $state(tarefa.projeto ?? '')
+  // Campos do chamado (só aparecem quando a nota é um chamado).
+  // svelte-ignore state_referenced_locally
+  let idDoChamado = $state(tarefa.chamado?.id ?? '')
+  // svelte-ignore state_referenced_locally
+  let cliente = $state(tarefa.chamado?.cliente ?? '')
+  // svelte-ignore state_referenced_locally
+  let abertoEm = $state(tarefa.chamado?.abertoEm ?? '')
+  // svelte-ignore state_referenced_locally
+  let slaHoras = $state(tarefa.chamado?.slaHoras == null ? '' : String(tarefa.chamado.slaHoras))
+  let atendimento = $state(ATENDIMENTO_PADRAO)
+  const vencimento = $derived.by(() => {
+    const aberto = lerDataEHora(abertoEm)
+    const horas = Number(String(slaHoras ?? '').replace(',', '.'))
+    if (aberto === null || String(slaHoras ?? '').trim() === '' || !(horas > 0)) return null
+    return `Vence: ${descreverVencimento(vencimentoDoSla(aberto, horas, atendimento))} (${descreverAtendimento(atendimento)})`
+  })
   let projetos = $state<Projeto[]>([])
   // Um projeto que a tarefa já tem mas que não está na lista (texto livre, ou arquivado) continua escolhível.
   const nomesDosProjetos = $derived(
@@ -41,6 +65,9 @@
     campo.focus()
     campo.select()
     void window.api.listarProjetos().then((lista) => (projetos = lista))
+    if (tarefa.chamado) {
+      void window.api.lerConfiguracoes().then((c) => (atendimento = atendimentoDaConfiguracao(c)))
+    }
   })
 
   const opcoes: Array<{ valor: Prioridade | null; rotulo: string }> = [
@@ -59,6 +86,7 @@
     }
     ocupado = true
     erro = null
+    const horas = String(slaHoras ?? '').trim()
     const resultado = await window.api.editarTarefa({
       arquivo: tarefa.arquivo,
       titulo,
@@ -66,7 +94,15 @@
       prazo: prazo === '' ? null : prazo,
       estimativa: String(estimativa ?? '').trim() === '' ? null : Number(estimativa),
       // Só manda o projeto se mudou; assim o link que está na nota não é regravado à toa.
-      projeto: projeto === (tarefa.projeto ?? '') ? undefined : projeto === '' ? null : projeto
+      projeto: projeto === (tarefa.projeto ?? '') ? undefined : projeto === '' ? null : projeto,
+      chamado: tarefa.chamado
+        ? {
+            id: idDoChamado.trim() === '' ? null : idDoChamado,
+            cliente: cliente.trim() === '' ? null : cliente,
+            abertoEm: abertoEm === '' ? null : abertoEm,
+            slaHoras: horas === '' ? null : Number(horas.replace(',', '.'))
+          }
+        : undefined
     })
     if (resultado.ok) {
       aoSalvar(resultado.tarefa)
@@ -188,6 +224,56 @@
     </div>
   {/if}
 
+  {#if tarefa.chamado}
+    <div class="o-field campo">
+      <label class="o-field__hint" for="editar-chamado">Chamado (ID)</label>
+      <input
+        id="editar-chamado"
+        bind:value={idDoChamado}
+        class="o-field__input entrada"
+        type="text"
+        maxlength="60"
+        autocomplete="off"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="editar-cliente">Cliente</label>
+      <input
+        id="editar-cliente"
+        bind:value={cliente}
+        class="o-field__input entrada"
+        type="text"
+        maxlength="100"
+        autocomplete="off"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="editar-aberto">Aberto em</label>
+      <input
+        id="editar-aberto"
+        bind:value={abertoEm}
+        class="o-field__input entrada"
+        type="datetime-local"
+      />
+    </div>
+    <div class="o-field campo">
+      <label class="o-field__hint" for="editar-sla">SLA (horas para resolver)</label>
+      <input
+        id="editar-sla"
+        bind:value={slaHoras}
+        class="o-field__input entrada"
+        type="number"
+        min="0.5"
+        max="999"
+        step="0.5"
+        placeholder="Sem SLA"
+      />
+      {#if vencimento}
+        <span class="o-field__hint">{vencimento}</span>
+      {/if}
+    </div>
+  {/if}
+
   <div class="links">
     <button type="button" class="link" onclick={deixarParaAmanha} disabled={ocupado}>
       Deixar para amanhã
@@ -215,6 +301,9 @@
     position: fixed;
     top: var(--space-6);
     gap: var(--space-3);
+    /* Com os campos do chamado a janela é curta: o popup rola em vez de cortar. */
+    max-height: calc(100vh - var(--space-6) - var(--space-4));
+    overflow-y: auto;
   }
   .campo {
     width: 100%;

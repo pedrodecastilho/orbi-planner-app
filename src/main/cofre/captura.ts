@@ -9,8 +9,15 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { estimativaValida, type Prioridade, type Tarefa } from '../../shared/tipos'
-import { dataCompacta } from './datas'
+import {
+  estimativaValida,
+  type DadosDoChamado,
+  type Prioridade,
+  type Tarefa
+} from '../../shared/tipos'
+import { arquivoDeChamado, pastaDosChamados } from './caminhos'
+import { linhasDoChamado } from './chamados'
+import { dataCompacta, dataEHora } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
 import { nomeDeProjetoValido, valorDoCampoProjeto } from './projetos'
 import { PASTA_DE_TAREFAS, lerTarefas, lerTarefaDoTexto } from './tarefas'
@@ -26,6 +33,8 @@ export interface NovaTarefa {
   estimativa?: number | null
   /** Nome de um projeto (vira `projeto: "[[Nome]]"`). */
   projeto?: string | null
+  /** Se vier, a nota é um chamado AMS e vai para Orbi/AMS/Chamados/ (sem `abertoEm`, vale agora). */
+  chamado?: DadosDoChamado
 }
 
 const NOMES_RESERVADOS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
@@ -74,7 +83,9 @@ export function montarNota(id: string, nova: NovaTarefa): string {
   if (nova.projeto && nomeDeProjetoValido(nova.projeto)) {
     linhas.push(`projeto: ${valorDoCampoProjeto(nova.projeto)}`)
   }
-  linhas.push('pomodoros: 0', '---', '')
+  linhas.push('pomodoros: 0')
+  if (nova.chamado) linhas.push(...linhasDoChamado(nova.chamado))
+  linhas.push('---', '')
   return linhas.join('\n')
 }
 
@@ -84,14 +95,21 @@ export function criarTarefa(pastaDoCofre: string, nova: NovaTarefa, agora = new 
   if (nome === null) throw new Error('Escreva algo para capturar.')
   if (!cofreEstaPronto(pastaDoCofre)) throw new Error('Não encontrei a pasta Orbi no cofre.')
 
-  const pasta = join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
+  const pasta = nova.chamado
+    ? pastaDosChamados(pastaDoCofre)
+    : join(pastaDoCofre, NOME_DA_PASTA, PASTA_DE_TAREFAS)
   mkdirSync(pasta, { recursive: true })
 
   const id = proximoId(
     lerTarefas(pastaDoCofre).tarefas.map((t) => t.id),
     agora
   )
-  const texto = montarNota(id, nova)
+  // Um chamado sem data de abertura foi aberto agora.
+  const chamado = nova.chamado && {
+    ...nova.chamado,
+    abertoEm: nova.chamado.abertoEm ?? dataEHora(agora)
+  }
+  const texto = montarNota(id, { ...nova, chamado })
 
   // Se o nome já existe, tenta "Nome 2", "Nome 3"... A flag 'wx' falha se o arquivo existir,
   // então nunca sobrescrevemos, nem se o Obsidian criar o mesmo nome no mesmo instante.
@@ -104,7 +122,7 @@ export function criarTarefa(pastaDoCofre: string, nova: NovaTarefa, agora = new 
       if ((erro as NodeJS.ErrnoException).code === 'EEXIST') continue
       throw new Error('Não consegui gravar a tarefa no cofre.', { cause: erro })
     }
-    const lida = lerTarefaDoTexto(arquivo, texto)
+    const lida = lerTarefaDoTexto(nova.chamado ? arquivoDeChamado(arquivo) : arquivo, texto)
     if ('tarefa' in lida) return lida.tarefa
     throw new Error('Não consegui ler a tarefa que acabei de gravar.')
   }

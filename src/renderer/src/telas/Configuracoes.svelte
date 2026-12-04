@@ -65,6 +65,18 @@
     void salvar({ fimDoDia: (evento.currentTarget as HTMLInputElement).value })
   }
 
+  /** Horário de atendimento dos chamados AMS (início e fim). */
+  function aoMudarHoraDoAtendimento(
+    campo: 'atendimentoInicio' | 'atendimentoFim',
+    evento: Event
+  ): void {
+    const campoDeHora = evento.currentTarget as HTMLInputElement
+    void salvar({ [campo]: campoDeHora.value }).then(() => {
+      // Se o servidor recusou (fim antes do início, hora vazia), o campo volta ao valor guardado.
+      if (config) campoDeHora.value = config[campo]
+    })
+  }
+
   function aoMudarVolume(evento: Event): void {
     void salvar({ volume: Number((evento.currentTarget as HTMLInputElement).value) })
   }
@@ -253,6 +265,42 @@
           <span>Lembrar de encerrar às</span>
           <input class="o-number" type="time" value={config.fimDoDia} onchange={aoMudarHora} />
         </label>
+      </section>
+
+      <section>
+        <h2 class="o-context">Atendimento (chamados AMS)</h2>
+        <label class="o-setting">
+          <span>Início</span>
+          <input
+            class="o-number"
+            type="time"
+            value={config.atendimentoInicio}
+            onchange={(e) => aoMudarHoraDoAtendimento('atendimentoInicio', e)}
+          />
+        </label>
+        <label class="o-setting">
+          <span>Fim</span>
+          <input
+            class="o-number"
+            type="time"
+            value={config.atendimentoFim}
+            onchange={(e) => aoMudarHoraDoAtendimento('atendimentoFim', e)}
+          />
+        </label>
+        <div class="o-setting">
+          <span>Contar sábado e domingo</span>
+          <button
+            class="o-toggle"
+            role="switch"
+            aria-checked={config.atendimentoFimDeSemana}
+            aria-label="Contar sábado e domingo"
+            onclick={() =>
+              config && salvar({ atendimentoFimDeSemana: !config.atendimentoFimDeSemana })}
+          ></button>
+        </div>
+        <p class="o-body leitura dica">
+          O SLA dos chamados corre só nesse horário. Feriados não são tratados.
+        </p>
       </section>
 
       <section>

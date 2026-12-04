@@ -8,13 +8,14 @@
 import { existsSync, renameSync } from 'node:fs'
 import {
   estimativaValida,
+  type DadosDoChamado,
   type Prioridade,
   type ResultadoDaEdicao,
   type ResultadoDoAdiamento
 } from '../../shared/tipos'
 import { nomeDeArquivoSeguro } from './captura'
 import { definirCamposNoTexto, type CampoNovo } from './campos'
-import { caminhoCompleto, nomeDeNotaValido, novoNomeNaMesmaPasta } from './caminhos'
+import { caminhoCompleto, ehDeChamado, nomeDeNotaValido, novoNomeNaMesmaPasta } from './caminhos'
 import { nomeDeProjetoValido, valorDoCampoProjeto } from './projetos'
 import { atualizarNota } from './status'
 import { lerTarefaDoTexto } from './tarefas'
@@ -28,6 +29,8 @@ export interface Edicao {
   estimativa?: number | null
   /** Nome do projeto, null para tirar, ou ausente para não mexer no campo. */
   projeto?: string | null
+  /** Os campos do chamado: só vale em nota de chamado; ausente não mexe nos campos. */
+  chamado?: DadosDoChamado
 }
 
 /** "2026-11-20" é uma data de verdade? (recusa "2026-13-45" e textos soltos) */
@@ -89,6 +92,19 @@ export function editarTarefa(
       // O projeto só é regravado quando a edição mexe nele (senão o link da nota fica como está).
       if (edicao.projeto !== undefined) {
         campos.push(['projeto', edicao.projeto ? valorDoCampoProjeto(edicao.projeto) : null])
+      }
+      // Os campos do chamado: só as linhas que mudaram (as outras ficam como estão na nota).
+      if (edicao.chamado !== undefined && ehDeChamado(arquivo)) {
+        const lido = lerTarefaDoTexto(arquivo, original)
+        const antes = 'tarefa' in lido ? lido.tarefa.chamado : null
+        const novo = edicao.chamado
+        const texto = (v: string | null): string | null => (v === null ? null : JSON.stringify(v))
+        if (novo.id !== (antes?.id ?? null)) campos.push(['chamado', texto(novo.id)])
+        if (novo.cliente !== (antes?.cliente ?? null)) campos.push(['cliente', texto(novo.cliente)])
+        if (novo.abertoEm !== (antes?.abertoEm ?? null)) campos.push(['aberto_em', novo.abertoEm])
+        if (novo.slaHoras !== (antes?.slaHoras ?? null)) {
+          campos.push(['sla_horas', novo.slaHoras === null ? null : String(novo.slaHoras)])
+        }
       }
       const { texto } = definirCamposNoTexto(original, campos, id)
       return { texto, valor: texto }
