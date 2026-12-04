@@ -6,6 +6,7 @@ import type { AcaoDoRelogio, EstadoDoRelogio, Pendente } from '../shared/relogio
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
 import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
+import type { DetalheDoDia, ListaDoHistorico } from '../shared/historico'
 import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
@@ -119,6 +120,13 @@ const api = {
     ipcRenderer.invoke('ler-atividades', arquivo),
   criarAtividades: (arquivo: string, atividades: NovaAtividade[]): Promise<ResultadoDeAtividades> =>
     ipcRenderer.invoke('criar-atividades', arquivo, atividades),
+  /** O histórico de dias (só leitura do Diário): a lista, o detalhe de um dia e abrir o dia no Obsidian. */
+  listarHistorico: (quantos: number): Promise<ListaDoHistorico> =>
+    ipcRenderer.invoke('historico-listar', quantos),
+  detalheDoDia: (dia: string): Promise<DetalheDoDia | null> =>
+    ipcRenderer.invoke('historico-dia', dia),
+  abrirDiarioNoObsidian: (dia: string): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('historico-abrir-no-obsidian', dia),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
   fazerBackup: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('fazer-backup'),
   /** Botões da barra de título própria: recolher para a barra compacta e esconder na bandeja. */

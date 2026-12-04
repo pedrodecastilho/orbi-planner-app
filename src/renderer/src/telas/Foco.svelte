@@ -15,6 +15,7 @@
   import Configuracoes from './Configuracoes.svelte'
   import Projetos from './Projetos.svelte'
   import Atividades from './Atividades.svelte'
+  import Historico from './Historico.svelte'
   import Compacta from './Compacta.svelte'
   import Confirmar from './Confirmar.svelte'
   import type { ComandoDaBandeja } from '../../../shared/bandeja'
@@ -162,6 +163,7 @@
   let resumindo = $state(false)
   let configurando = $state(false)
   let vendoProjetos = $state(false)
+  let vendoHistorico = $state(false)
   // O chamado cujas atividades estão na tela (dividir a resolução em atividades).
   let atividadesDe = $state<Tarefa | null>(null)
   // Pergunta rápida por cima da tela ("Interromper o foco?", "Finalizar lanche?").
@@ -183,6 +185,7 @@
       resumindo ||
       configurando ||
       vendoProjetos ||
+      vendoHistorico ||
       atividadesDe !== null ||
       perguntando !== null
   )
@@ -719,6 +722,8 @@
       void atualizarFila()
     }}
   />
+{:else if vendoHistorico}
+  <Historico aoVoltar={() => (vendoHistorico = false)} />
 {:else if vendoProjetos}
   <Projetos
     aoVoltar={() => {
@@ -801,6 +806,7 @@
       aoEncerrarODia={() => (resumindo = true)}
       aoAbrirProjetos={() => (vendoProjetos = true)}
       aoAbrirKanban={() => void window.api.abrirKanban()}
+      aoAbrirHistorico={() => (vendoHistorico = true)}
       aoAbrirConfiguracoes={() => (configurando = true)}
     />
   </main>

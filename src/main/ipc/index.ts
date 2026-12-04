@@ -13,6 +13,7 @@ import { registrarABarraDeTitulo } from './janela'
 import { registrarOsLembretesFixos } from './lembretes'
 import { registrarORelogio } from './relogio'
 import { registrarOResumo } from './resumo'
+import { registrarOHistorico } from './historico'
 import { registrarAReuniao } from './reuniao'
 import { registrarOKanban } from './kanban'
 import { registrarAsTarefas } from './tarefas'
@@ -33,5 +34,6 @@ export function registrarPedidos(): void {
   registrarAsConfiguracoes()
   registrarAReuniao()
   registrarOResumo()
+  registrarOHistorico()
   registrarABarraDeTitulo()
 }
