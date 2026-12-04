@@ -33,6 +33,7 @@ import {
   vencimentoDoSla,
   type Atendimento
 } from '../../shared/sla'
+import { horaDosMinutos, minutosDaHora } from '../../shared/configuracoes'
 import { dataComTracos, dataEHora } from './datas'
 import {
   PASTA_DE_TAREFAS,
@@ -136,6 +137,12 @@ export function lerTarefaDoTexto(arquivo: string, texto: string): ResultadoDaLei
   }
 }
 
+/** "09:00" (ou 9:00) vira "09:00"; qualquer outra coisa, null. */
+function lerHoraDaRotina(valor: unknown): string | null {
+  const minutos = minutosDaHora(typeof valor === 'string' ? valor : null)
+  return minutos === null ? null : horaDosMinutos(minutos)
+}
+
 /** Os campos `rotina`, `rotina_data` e `rotina_ordem` marcam a nota como item da rotina do dia. */
 function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
   const item = typeof campos['rotina'] === 'string' ? campos['rotina'].trim() : ''
@@ -144,7 +151,8 @@ function lerRotinaDaNota(campos: Record<string, unknown>): Tarefa['rotina'] {
   return {
     item,
     data: lerPrazo(campos['rotina_data']),
-    ordem: Number.isInteger(ordem) && ordem >= 0 ? ordem : null
+    ordem: Number.isInteger(ordem) && ordem >= 0 ? ordem : null,
+    hora: lerHoraDaRotina(campos['rotina_hora'])
   }
 }
 

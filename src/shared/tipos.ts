@@ -71,7 +71,7 @@ export interface Tarefa {
   /** "Deixada para amanhã": a tarefa fica fora da fila até esta data (AAAA-MM-DD). */
   adiadaAte: string | null
   /** Se a tarefa é um item da Rotina.md do dia: qual item, em que dia valeu e em que posição. */
-  rotina: { item: string; data: string | null; ordem: number | null } | null
+  rotina: { item: string; data: string | null; ordem: number | null; hora: string | null } | null
   /** Se a nota é um chamado AMS (fica em Orbi/AMS/Chamados/): os dados dele; senão null. */
   chamado: DadosDoChamado | null
   /** Se a nota é uma atividade de um chamado: o título do chamado (o link `chamado`) e a posição. */

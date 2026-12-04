@@ -9,7 +9,12 @@
   import type { EstadoDoRelogio } from '../../../shared/relogio'
   import { progresso as calcularProgresso, restanteAgora } from '../../../shared/relogio'
   import { contextoDoFocoPausado, formatarTempo, legendaDoAnel } from '../relogio'
-  import { descreverEstimativa, descreverPrazo, linhaDeContexto } from '../tarefa'
+  import {
+    descreverEstimativa,
+    descreverHoraDaRotina,
+    descreverPrazo,
+    linhaDeContexto
+  } from '../tarefa'
   import type { FaseDaTroca } from '../troca'
   import Anel from './Anel.svelte'
 
@@ -63,6 +68,9 @@
       : null
   )
 
+  const hora = $derived(
+    fila?.atual?.rotina ? descreverHoraDaRotina(fila.atual.rotina.hora, new Date(agoraMs)) : null
+  )
   const estimativa = $derived(fila?.atual ? descreverEstimativa(fila.atual) : null)
   const prazo = $derived(fila?.atual ? descreverPrazo(fila.atual.prazo, new Date()) : null)
 </script>
@@ -129,8 +137,11 @@
           </svg>
         </button>
       </div>
-      {#if sla || fila.atividade || prazo || estimativa || fila.atual.prioridade === 'alta'}
+      {#if hora || sla || fila.atividade || prazo || estimativa || fila.atual.prioridade === 'alta'}
         <div class="o-chips">
+          {#if hora}
+            <span class="o-chip" class:o-chip--pause={hora.atrasado}>{hora.texto}</span>
+          {/if}
           {#if sla}
             <span
               class="o-chip"

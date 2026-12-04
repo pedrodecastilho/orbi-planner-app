@@ -15,6 +15,7 @@
 //   rotina: "Ler e-mails da manhã"   (o item de Rotina.md)
 //   rotina_data: 2026-11-20          (o último dia em que a nota valeu)
 //   rotina_ordem: 0                  (a posição do item em Rotina.md)
+//   rotina_hora: "09:00"             (só se o item tem hora: "Ler e-mails às 9:00" ou "09:00 Ler e-mails")
 // Como é uma nota comum, Concluir, Pular e Editar funcionam como em qualquer tarefa.
 //
 // Nos dias em que o item vale, a MESMA nota é reaproveitada: volta para pendente, sem adiamento
@@ -27,6 +28,7 @@ import { join } from 'node:path'
 import type { Tarefa } from '../../shared/tipos'
 import { nomeDeArquivoSeguro, proximoId } from './captura'
 import { arquivoNaPasta, caminhoCompleto, ehDeRotina, nomeSimples, pastaDasNotas } from './caminhos'
+import { minutosDaHora, horaDosMinutos } from '../../shared/configuracoes'
 import { definirCamposNoTexto } from './campos'
 import { dataComTracos } from './datas'
 import { NOME_DA_PASTA, cofreEstaPronto } from './estrutura'
@@ -45,6 +47,8 @@ export interface ItemDaRotina {
   diasDaSemana: number[]
   /** Para a mensal: o dia do mês, ou 'ultimo' para o último dia. Dia 31 num mês curto vale no último. */
   diaDoMes: number | 'ultimo'
+  /** A hora do item, "HH:MM", ou null (sem hora). */
+  hora: string | null
 }
 
 const DIAS_DA_SEMANA: Array<[prefixo: string, dia: number]> = [
@@ -78,6 +82,20 @@ function lerDiaDoMes(resto: string): number | 'ultimo' {
   return m ? Math.min(Math.max(Number(m[1]), 1), 31) : 1
 }
 
+/**
+ * Separa a hora do texto do item: "Ler e-mails às 9:00" e "09:00 Ler e-mails" viram o título sem a hora
+ * e "09:00". Hora que não existe ("às 25:00") ou sem título sobrando: o texto fica como está, sem hora.
+ */
+export function separarHoraDoItem(texto: string): { titulo: string; hora: string | null } {
+  const sem = { titulo: texto, hora: null }
+  const fim = /^(.*\S)\s+[àÀaA]s\s+(\d{1,2}:\d{2})$/.exec(texto)
+  const comeco = /^(\d{1,2}:\d{2})\s+(\S.*)$/.exec(texto)
+  const [bruta, titulo] = fim ? [fim[2], fim[1]] : comeco ? [comeco[1], comeco[2]] : [null, null]
+  if (bruta === null || titulo === null) return sem
+  const minutos = minutosDaHora(bruta)
+  return minutos === null ? sem : { titulo, hora: horaDosMinutos(minutos) }
+}
+
 /** Os itens do texto de um Rotina.md, na ordem. Ignora comentários, títulos comuns e linhas soltas. */
 export function lerItensDaRotina(texto: string): ItemDaRotina[] {
   const semComentarios = texto.replace(/<!--[\s\S]*?-->/g, '')
@@ -109,14 +127,14 @@ export function lerItensDaRotina(texto: string): ItemDaRotina[] {
 
     const m = /^\s*[-*+]\s+(?:\[[ xX]\]\s*)?(\S.*?)\s*$/.exec(linha)
     if (!m) continue
-    const item = m[1]
+    const { titulo: item, hora } = separarHoraDoItem(m[1])
     // Uma caixa de seleção sem texto ("- [ ]") não é um item.
     if (/^\[[ xX]?\]$/.test(item)) continue
     // Dois itens com o mesmo nome virariam a mesma nota; fica o primeiro.
     const chave = item.toLowerCase()
     if (vistos.has(chave)) continue
     vistos.add(chave)
-    itens.push({ texto: item, ...atual })
+    itens.push({ texto: item, hora, ...atual })
     if (itens.length >= MAXIMO_DE_ITENS) break
   }
   return itens
@@ -140,10 +158,12 @@ export function valeNoDia(item: ItemDaRotina, hoje: string): boolean {
 
 export type AcaoDaRotina =
   /** Cria a nota do item em Orbi/Rotinas/ (`arquivo` é o nome simples). */
-  | { tipo: 'criar'; item: string; ordem: number; arquivo: string }
+  | { tipo: 'criar'; item: string; ordem: number; arquivo: string; hora: string | null }
   /** Novo dia em que o item vale: a nota volta a pendente. */
-  | { tipo: 'reiniciar'; arquivo: string; ordem: number }
+  | { tipo: 'reiniciar'; arquivo: string; ordem: number; hora: string | null }
   | { tipo: 'reordenar'; arquivo: string; ordem: number }
+  /** A hora do item mudou no Rotina.md (ou apareceu, ou sumiu). */
+  | { tipo: 'hora'; arquivo: string; hora: string | null }
   /** Nota de rotina que ainda está em Orbi/Tarefas/ (da primeira versão): vai para Orbi/Rotinas/. */
   | { tipo: 'mover'; arquivo: string }
   /** O item saiu do Rotina.md: a nota perde os campos e fica em Orbi/Tarefas/. */
@@ -191,11 +211,13 @@ export function planejarRotina(
       const arquivo = nomeLivre(item.texto, usados)
       if (arquivo === null) return
       usados.add(arquivo.toLowerCase())
-      acoes.push({ tipo: 'criar', item: item.texto, ordem, arquivo })
+      acoes.push({ tipo: 'criar', item: item.texto, ordem, arquivo, hora: item.hora })
     } else if (existente.rotina?.data !== hoje) {
-      acoes.push({ tipo: 'reiniciar', arquivo: existente.arquivo, ordem })
+      acoes.push({ tipo: 'reiniciar', arquivo: existente.arquivo, ordem, hora: item.hora })
     } else if (existente.rotina.ordem !== ordem) {
       acoes.push({ tipo: 'reordenar', arquivo: existente.arquivo, ordem })
+    } else if ((existente.rotina.hora ?? null) !== item.hora) {
+      acoes.push({ tipo: 'hora', arquivo: existente.arquivo, hora: item.hora })
     }
   })
 
@@ -237,7 +259,13 @@ export function rotinaPrecisaDeTrabalho(
   return planejarRotina(itens, tarefas, hoje).length > 0
 }
 
-function textoDaNovaNota(item: string, id: string, ordem: number, hoje: string): string {
+function textoDaNovaNota(
+  item: string,
+  id: string,
+  ordem: number,
+  hoje: string,
+  hora: string | null
+): string {
   // JSON.stringify gera um texto entre aspas que o YAML entende, qualquer que seja o item.
   return [
     '---',
@@ -247,6 +275,7 @@ function textoDaNovaNota(item: string, id: string, ordem: number, hoje: string):
     `rotina: ${JSON.stringify(item)}`,
     `rotina_data: ${hoje}`,
     `rotina_ordem: ${ordem}`,
+    ...(hora ? [`rotina_hora: ${JSON.stringify(hora)}`] : []),
     '---',
     ''
   ].join('\n')
@@ -292,7 +321,7 @@ export function prepararRotinaDoDia(pastaDoCofre: string, agora = new Date()): R
           // 'wx': nunca sobrescreve uma nota que apareça nesse meio tempo.
           writeFileSync(
             join(pastaDasNotas(pastaDoCofre, true), acao.arquivo),
-            textoDaNovaNota(acao.item, id, acao.ordem, hoje),
+            textoDaNovaNota(acao.item, id, acao.ordem, hoje, acao.hora),
             { encoding: 'utf8', flag: 'wx' }
           )
           resultado.criadas++
@@ -309,7 +338,8 @@ export function prepararRotinaDoDia(pastaDoCofre: string, agora = new Date()): R
                   ['concluida_em', null],
                   ['adiada_ate', null],
                   ['rotina_data', hoje],
-                  ['rotina_ordem', String(acao.ordem)]
+                  ['rotina_ordem', String(acao.ordem)],
+                  ['rotina_hora', acao.hora === null ? null : JSON.stringify(acao.hora)]
                 ],
                 id
               ).texto,
@@ -329,6 +359,20 @@ export function prepararRotinaDoDia(pastaDoCofre: string, agora = new Date()): R
             }),
             agora
           )
+        } else if (acao.tipo === 'hora') {
+          atualizarNota(
+            pastaDoCofre,
+            acao.arquivo,
+            (original, id) => ({
+              texto: definirCamposNoTexto(
+                original,
+                [['rotina_hora', acao.hora === null ? null : JSON.stringify(acao.hora)]],
+                id
+              ).texto,
+              valor: true
+            }),
+            agora
+          )
         } else if (acao.tipo === 'mover') {
           if (moverNota(pastaDoCofre, acao.arquivo, true) !== null) resultado.movidas++
         } else {
@@ -341,7 +385,8 @@ export function prepararRotinaDoDia(pastaDoCofre: string, agora = new Date()): R
                 [
                   ['rotina', null],
                   ['rotina_data', null],
-                  ['rotina_ordem', null]
+                  ['rotina_ordem', null],
+                  ['rotina_hora', null]
                 ],
                 id
               ).texto,
