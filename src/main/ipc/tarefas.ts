@@ -37,6 +37,7 @@ import { caminhoDaNota, dataValida, definirAdiamento, editarTarefa } from '../co
 import { TAMANHO_MAXIMO_DO_TITULO, criarTarefa } from '../cofre/captura'
 import { dataComTracos } from '../cofre/datas'
 import { lerConfiguracoes } from '../cofre/configuracoes'
+import { gerarSemanaAnteriorSeFaltar, semanaAnteriorPendente } from '../cofre/semana'
 import { diasParaEncerrar, encerrarAutomaticamente } from '../cofre/fimDoDia'
 import { atualizarModeloAntigoDosLembretes } from '../lembretes/formato'
 import { prepararRotinaDoDia, rotinaPrecisaDeTrabalho } from '../cofre/rotina'
@@ -92,6 +93,11 @@ async function encerrarOsDiasAbertos(cofre: string): Promise<void> {
   if (dias.length > 0) {
     await executarBackup(false)
     encerrarAutomaticamente(cofre, dias)
+  }
+  // Na primeira abertura depois que a semana fecha, gera a nota dela (Orbi/Diario/Semanas/).
+  if (semanaAnteriorPendente(cofre, hoje) !== null) {
+    await executarBackup(false)
+    gerarSemanaAnteriorSeFaltar(cofre, hoje)
   }
   diaConferido = chave
 }

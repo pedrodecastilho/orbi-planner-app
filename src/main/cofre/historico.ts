@@ -105,6 +105,13 @@ function celulas(linha: string): string[] {
     .map((c) => c.trim().replace(/\\\|/g, '|'))
 }
 
+/** "1 h 20 min" -> 80; "45 min" -> 45; "2 h" -> 120; outra coisa -> 0. (O inverso de descreverFoco.) */
+export function minutosDoTexto(texto: string): number {
+  const m = /^(?:(\d+) h)?\s*(?:(\d+) min)?$/.exec(texto.trim())
+  if (!m || (m[1] === undefined && m[2] === undefined)) return 0
+  return Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)
+}
+
 /** As linhas da tabela que vem depois do título `### nome` dentro do bloco do resumo. */
 function tabelaDe(linhas: string[], titulo: string): LinhaDeTempo[] {
   const inicio = linhas.findIndex((l) => l.trim() === `### ${titulo}`)
@@ -118,7 +125,7 @@ function tabelaDe(linhas: string[], titulo: string): LinhaDeTempo[] {
     const n = Number(sessoes)
     // O cabeçalho ("Tarefa | Foco | Sessões") e a linha de traços não são números e ficam de fora.
     if (!Number.isInteger(n)) continue
-    resultado.push({ nome, foco, sessoes: n })
+    resultado.push({ nome, foco, minutos: minutosDoTexto(foco), sessoes: n })
   }
   return resultado
 }
