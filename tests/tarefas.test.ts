@@ -28,6 +28,7 @@ function tarefa(parcial: Partial<Tarefa> & { titulo: string }): Tarefa {
     estimativa: null,
     adiadaAte: null,
     rotina: null,
+    chamado: null,
     ...parcial
   }
 }
@@ -107,7 +108,8 @@ Anotações livres.
         pomodoros: 2,
         estimativa: null,
         adiadaAte: null,
-        rotina: null
+        rotina: null,
+        chamado: null
       }
     })
   })
@@ -131,7 +133,8 @@ Anotações livres.
         pomodoros: 0,
         estimativa: null,
         adiadaAte: null,
-        rotina: null
+        rotina: null,
+        chamado: null
       }
     })
   })

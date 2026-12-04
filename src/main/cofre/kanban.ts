@@ -9,6 +9,7 @@ import { caminhoCompleto } from './caminhos'
 import { dataComTracos } from './datas'
 import { cofreEstaPronto } from './estrutura'
 import { diaDoArquivo, lerConcluidaEm } from './resumo'
+import { ATENDIMENTO_PADRAO, type Atendimento } from '../../shared/sla'
 import { lerTarefas, ordenarFila } from './tarefas'
 
 function cartao(t: Tarefa, hora: string | null = null): CartaoDoKanban {
@@ -59,13 +60,17 @@ function porTitulo(tarefas: Tarefa[]): CartaoDoKanban[] {
 }
 
 /** Lê o cofre e monta o Kanban de `hoje` (AAAA-MM-DD). */
-export function lerKanban(pastaDoCofre: string, hoje: string = dataComTracos(new Date())): Kanban {
+export function lerKanban(
+  pastaDoCofre: string,
+  hoje: string = dataComTracos(new Date()),
+  atendimento: Atendimento = ATENDIMENTO_PADRAO
+): Kanban {
   if (!pastaExiste(pastaDoCofre) || !cofreEstaPronto(pastaDoCofre)) return kanbanVazio(false)
   // Nota de rotina que não vale hoje não entra, como na fila de foco.
   const tarefas = lerTarefas(pastaDoCofre).tarefas.filter(
     (t) => !t.rotina || t.rotina.data === hoje
   )
-  const fila = ordenarFila(tarefas)
+  const fila = ordenarFila(tarefas, atendimento)
   return {
     cofreAcessivel: true,
     pendente: fila.filter((t) => t.status === 'pendente').map((t) => cartao(t)),

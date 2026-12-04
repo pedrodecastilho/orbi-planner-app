@@ -20,6 +20,7 @@ function tarefa(parcial: Partial<Tarefa> & { arquivo: string }): Tarefa {
     estimativa: null,
     adiadaAte: null,
     rotina: null,
+    chamado: null,
     ...parcial
   }
 }

@@ -201,7 +201,8 @@ describe('aplicarPuladas', () => {
     pomodoros: 0,
     estimativa: null,
     adiadaAte: null,
-    rotina: null
+    rotina: null,
+    chamado: null
   })
   const nomes = (lista: Tarefa[]): string[] => lista.map((x) => x.arquivo)
 

@@ -17,6 +17,7 @@ import {
   type ResultadoSimples,
   type StatusTarefa
 } from '../../shared/tipos'
+import { atendimentoDaConfiguracao } from '../../shared/sla'
 import { lerCofreEscolhido } from '../configuracao'
 import { itensDaRotinaDoDia, lerTarefas, montarFilaDeFoco } from '../cofre/tarefas'
 import { mudarStatusDaTarefa } from '../cofre/status'
@@ -154,7 +155,8 @@ export function registrarAsTarefas(): void {
       atualizarModeloAntigoDosLembretes(cofre)
       const lista = Array.isArray(puladas) ? puladas.filter((p) => typeof p === 'string') : []
       const antes = ehTarefa(acompanhando) ? acompanhando : null
-      return montarFilaDeFoco(cofre, lista, undefined, antes)
+      const atendimento = atendimentoDaConfiguracao(lerConfiguracoes(cofre))
+      return montarFilaDeFoco(cofre, lista, undefined, antes, atendimento)
     }
   )
 
