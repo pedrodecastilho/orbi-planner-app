@@ -32,6 +32,8 @@ export interface TarefaDoHistorico {
 export interface LinhaDeTempo {
   nome: string
   foco: string
+  /** O mesmo tempo em minutos (lido do texto; 0 se não deu para ler). */
+  minutos: number
   sessoes: number
 }
 
@@ -57,3 +59,11 @@ export function descreverDia(dia: string): string {
   const data = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
   return `${DIAS[data.getDay()]}, ${m[3]}/${m[2]}`
 }
+
+export type ResultadoDaSemana =
+  | {
+      ok: true
+      /** "2026-W49" */ semana: string
+      /** "Orbi/Diario/Semanas/2026-W49.md" */ arquivo: string
+    }
+  | { ok: false; erro: string }

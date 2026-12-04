@@ -24,6 +24,26 @@
   let detalhes = $state<Record<string, DetalheDoDia | null>>({})
   let erro = $state<string | null>(null)
   let carregando = $state(false)
+  // O resumo da semana: gerado a pedido; depois de gerado, dá para abrir no Obsidian.
+  let gerando = $state(false)
+  let semanaGerada = $state<string | null>(null)
+
+  async function gerarSemana(): Promise<void> {
+    if (gerando) return
+    gerando = true
+    erro = null
+    semanaGerada = null
+    const r = await window.api.gerarResumoDaSemana()
+    if (r.ok) semanaGerada = r.semana
+    else erro = r.erro
+    gerando = false
+  }
+
+  async function abrirSemana(): Promise<void> {
+    if (semanaGerada === null) return
+    const r = await window.api.abrirSemanaNoObsidian(semanaGerada)
+    erro = r.ok ? null : r.erro
+  }
 
   async function carregar(): Promise<void> {
     carregando = true
@@ -87,6 +107,20 @@
 <main class="tela">
   <div class="miolo">
     <p class="o-context">Histórico</p>
+
+    <div class="semana">
+      <button
+        class="o-button o-button--secondary"
+        onclick={() => void gerarSemana()}
+        disabled={gerando}
+      >
+        {gerando ? 'Gerando…' : 'Resumo da semana'}
+      </button>
+      {#if semanaGerada}
+        <span class="contagem" role="status">Resumo da semana {semanaGerada} gravado.</span>
+        <button class="link" onclick={() => void abrirSemana()}>Abrir no Obsidian</button>
+      {/if}
+    </div>
 
     {#if erro}
       <p class="o-body erro" role="alert">{erro}</p>
@@ -210,6 +244,12 @@
     gap: var(--space-3);
     min-height: 0;
     overflow-y: auto;
+  }
+  .semana {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
   .lista,
   .itens {

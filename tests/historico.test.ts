@@ -109,12 +109,12 @@ describe('histórico de dias', () => {
       { titulo: 'Feita no Obsidian', hora: '' }
     ])
     expect(d.tempoPorTarefa).toEqual([
-      { nome: 'Fechar o chamado', foco: '1 h 20 min', sessoes: 3 },
-      { nome: 'A | B', foco: '45 min', sessoes: 2 }
+      { nome: 'Fechar o chamado', foco: '1 h 20 min', minutos: 80, sessoes: 3 },
+      { nome: 'A | B', foco: '45 min', minutos: 45, sessoes: 2 }
     ])
     expect(d.tempoPorProjeto).toEqual([
-      { nome: 'AMS', foco: '1 h 20 min', sessoes: 3 },
-      { nome: 'Sem projeto', foco: '45 min', sessoes: 2 }
+      { nome: 'AMS', foco: '1 h 20 min', minutos: 80, sessoes: 3 },
+      { nome: 'Sem projeto', foco: '45 min', minutos: 45, sessoes: 2 }
     ])
   })
 

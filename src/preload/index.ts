@@ -6,7 +6,7 @@ import type { AcaoDoRelogio, EstadoDoRelogio, Pendente } from '../shared/relogio
 import type { LembreteAtivo, RespostaAoLembrete } from '../shared/lembretes'
 import type { ComandoDaBandeja } from '../shared/bandeja'
 import type { Configuracoes, ResultadoDaConfiguracao } from '../shared/configuracoes'
-import type { DetalheDoDia, ListaDoHistorico } from '../shared/historico'
+import type { DetalheDoDia, ListaDoHistorico, ResultadoDaSemana } from '../shared/historico'
 import type { AvisoDoFimDoDia } from '../shared/resumo'
 import type { ResultadoDoEncerramento, ResultadoDoResumo } from '../shared/resumo'
 import type {
@@ -125,6 +125,10 @@ const api = {
     ipcRenderer.invoke('historico-listar', quantos),
   detalheDoDia: (dia: string): Promise<DetalheDoDia | null> =>
     ipcRenderer.invoke('historico-dia', dia),
+  gerarResumoDaSemana: (): Promise<ResultadoDaSemana> =>
+    ipcRenderer.invoke('historico-gerar-semana'),
+  abrirSemanaNoObsidian: (semana: string): Promise<ResultadoSimples> =>
+    ipcRenderer.invoke('historico-abrir-semana', semana),
   abrirDiarioNoObsidian: (dia: string): Promise<ResultadoSimples> =>
     ipcRenderer.invoke('historico-abrir-no-obsidian', dia),
   backupDoDia: (): Promise<ResultadoDoBackup> => ipcRenderer.invoke('backup-do-dia'),
